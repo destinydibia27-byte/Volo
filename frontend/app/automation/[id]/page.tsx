@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useAccount, usePublicClient, useReadContract, useWriteContract } from "wagmi";
 import { encodeFunctionData, erc20Abi, formatUnits } from "viem";
 import { PULSE_CONTRACT_ADDRESS } from "../../../lib/wagmiConfig";
+import { approvalAmount, approvalWeeks } from "../../../lib/policyEngine";
 import { OPERATORS, WEEKDAYS, contractEventsUrl, formatDateTime, shortAddr, utcDayToDate } from "../../../lib/explorer";
 import { Alert, ConfirmDialog, DetailRow, EmptyState, ExplorerLink, Spinner, StatusBadge } from "../../components/ui";
 import { useAutomationActions } from "../../components/useAutomationActions";
@@ -82,6 +83,10 @@ export default function AutomationDetail() {
   const amount = automation.amountBaseUnits ? BigInt(automation.amountBaseUnits) : null;
   const allowanceLow = status === "active" && allowance !== undefined && amount !== null && allowance < amount;
   const needsRenewal = (status === "active" || status === "paused") && allowance !== undefined && permission !== undefined && allowance < permission.maxPerWindow;
+  // What a renewal approves: the weekly cap times several weeks (never past expiry), and how many runs that is.
+  const renewWeeks = permission ? approvalWeeks(Number(permission.expiresAt)) : 1;
+  const renewAmount = permission ? approvalAmount(permission.maxPerWindow, Number(permission.expiresAt)) : 0n;
+  const runsCovered = allowance !== undefined && amount !== null && amount > 0n ? allowance / amount : null;
   const ownerLc = automation.owner ? String(automation.owner).toLowerCase() : "";
   const ownedBySmart = Boolean(ownerLc && smart.address && smart.address.toLowerCase() === ownerLc);
   const isOwner = Boolean(ownerLc && ((address && address.toLowerCase() === ownerLc) || ownedBySmart));
@@ -116,14 +121,14 @@ export default function AutomationDetail() {
     }
   }
 
-  /** Same approval the review step asks for: up to the weekly cap, nothing more. */
+  /** Same approval the review step asks for: the weekly cap times several weeks, nothing more. */
   async function renewApproval() {
     setRevokeError(null);
     if (!isOwner) { setRevokeError(`Connect the owner wallet (${shortAddr(automation.owner)}) to renew its approval.`); return; }
     if (!permission) return;
     setRenewing(true);
     try {
-      await sendApprove(permission.maxPerWindow);
+      await sendApprove(renewAmount);
       await refetchAllowance();
     } catch (e) {
       setRevokeError((e as Error).message.split("\n")[0]);
@@ -269,6 +274,7 @@ export default function AutomationDetail() {
             <dl className="mt-2">
               <DetailRow label="Approval remaining">{allowance !== undefined ? `${USDC(allowance)} USDC` : "—"}</DetailRow>
               {amount !== null && <DetailRow label="Next run needs">{USDC(amount)} USDC</DetailRow>}
+              {runsCovered !== null && <DetailRow label="Covers">{runsCovered.toString()} more run{runsCovered === 1n ? "" : "s"}</DetailRow>}
             </dl>
             {allowanceLow && (
               <Alert tone="warning" className="mt-3">
@@ -279,9 +285,9 @@ export default function AutomationDetail() {
             {needsRenewal && permission && (
               <>
                 <button className="btn-primary mt-4 w-full" disabled={renewing || revoking} onClick={renewApproval}>
-                  {renewing && <Spinner />}{renewing ? "Waiting for your wallet…" : `Renew approval (${USDC(permission.maxPerWindow)} USDC)`}
+                  {renewing && <Spinner />}{renewing ? "Waiting for your wallet…" : `Renew approval (${USDC(renewAmount)} USDC)`}
                 </button>
-                <p className="mt-2 text-xs text-slate-600">Approves your weekly cap again, and nothing more. Your wallet asks you to confirm.</p>
+                <p className="mt-2 text-xs text-slate-600">Approves up to {USDC(renewAmount)} USDC in total, enough for {renewWeeks} weekly run{renewWeeks === 1 ? "" : "s"}. The contract never sends more than your weekly cap in any week. Your wallet asks you to confirm.</p>
               </>
             )}
             <button

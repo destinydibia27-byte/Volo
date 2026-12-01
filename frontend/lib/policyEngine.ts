@@ -114,6 +114,26 @@ export function resolvePolicy(
 }
 
 /**
+ * How many weekly runs one USDC approval should cover. The approval is the token-side spending
+ * ceiling, and each run uses part of it up, so an approval sized for a single week made "every
+ * Wednesday" work once and then fail until the person came back to renew. Sizing it for several
+ * weeks keeps a weekly rule running. It is deliberately a short, readable number of weeks, not
+ * "until it expires". The contract still enforces the per-run and weekly caps on every run.
+ */
+export const APPROVAL_WEEKS = 12;
+
+/** Weeks of runs to approve for: up to APPROVAL_WEEKS, never past the rule's expiry, at least one. */
+export function approvalWeeks(expiresAtSeconds: number, nowSeconds: number = Math.floor(Date.now() / 1000)): number {
+  const weeksLeft = Math.ceil((expiresAtSeconds - nowSeconds) / WEEK_SECONDS);
+  return Math.max(1, Math.min(APPROVAL_WEEKS, weeksLeft));
+}
+
+/** The USDC amount (base units) to approve for a rule: its weekly cap times approvalWeeks. */
+export function approvalAmount(maxPerWindow: bigint, expiresAtSeconds: number, nowSeconds?: number): bigint {
+  return maxPerWindow * BigInt(approvalWeeks(expiresAtSeconds, nowSeconds));
+}
+
+/**
  * Decimal string -> USDC base units. Rejects (rather than silently truncating)
  * anything with more precision than the token supports, so a cap the user typed
  * is never quietly changed into a different number.

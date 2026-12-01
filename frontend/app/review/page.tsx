@@ -14,6 +14,7 @@ import { decodeEventLog, encodeFunctionData, erc20Abi, formatUnits, parseUnits }
 import { PULSE_ABI, ERC20_ABI } from "../../lib/abi";
 import { PULSE_CONTRACT_ADDRESS } from "../../lib/wagmiConfig";
 import { buildRegisterMessage } from "../../lib/auth";
+import { approvalAmount, approvalWeeks } from "../../lib/policyEngine";
 import { shortAddr } from "../../lib/explorer";
 import { Alert, DetailRow, ExplorerLink, Spinner } from "../components/ui";
 import { useActiveAccount } from "../components/useActiveAccount";
@@ -51,6 +52,13 @@ export default function Review() {
 
   const maxPerWindowBig = useMemo(
     () => (checkResult ? BigInt(checkResult.policy.maxPerWindow) : 0n),
+    [checkResult]
+  );
+  // The USDC approval covers several weekly runs (see approvalAmount), so a weekly rule keeps
+  // running without a trip back to renew every week. The contract still caps each week.
+  const approveWeeks = useMemo(() => (checkResult ? approvalWeeks(Number(checkResult.policy.expiresAt)) : 1), [checkResult]);
+  const approveBig = useMemo(
+    () => (checkResult ? approvalAmount(BigInt(checkResult.policy.maxPerWindow), Number(checkResult.policy.expiresAt)) : 0n),
     [checkResult]
   );
 
@@ -104,7 +112,7 @@ export default function Review() {
         address: asset!,
         abi: ERC20_ABI,
         functionName: "approve",
-        args: [PULSE_CONTRACT_ADDRESS, maxPerWindowBig],
+        args: [PULSE_CONTRACT_ADDRESS, approveBig],
       });
       await publicClient!.waitForTransactionReceipt({ hash });
       await refetchAllowance();
@@ -167,7 +175,7 @@ export default function Review() {
         if (needsAllowance) {
           calls.push({
             to: asset!,
-            data: encodeFunctionData({ abi: ERC20_ABI, functionName: "approve", args: [PULSE_CONTRACT_ADDRESS, maxPerWindowBig] }),
+            data: encodeFunctionData({ abi: ERC20_ABI, functionName: "approve", args: [PULSE_CONTRACT_ADDRESS, approveBig] }),
           });
         }
         calls.push({
@@ -237,7 +245,7 @@ export default function Review() {
 
   if (!pending) return null;
   const { intent, explanation } = pending;
-  const needsAllowance = Boolean(checkResult) && (allowance ?? 0n) < maxPerWindowBig;
+  const needsAllowance = Boolean(checkResult) && (allowance ?? 0n) < approveBig;
   const recipientAddr = checkResult?.policy?.recipient as string | undefined;
   const separateApproval = needsAllowance && !useSmart; // a smart account folds the approval into the one activation
   const step = !checkResult ? 1 : separateApproval ? 2 : 3;
@@ -373,9 +381,9 @@ export default function Review() {
                 <h2 id="activate" className="text-base font-semibold text-navy">{separateApproval ? "Approve USDC spending" : "Activate"}</h2>
                 <p className="mt-1 text-sm text-slate-600">
                   {useSmart
-                    ? `One gasless transaction${needsAllowance ? " approves up to " + formatUnits(maxPerWindowBig, 6) + " USDC (your weekly cap) and" : ""} creates the permission from your smart account, then you sign once to record it in the app.`
+                    ? `One gasless transaction${needsAllowance ? " approves up to " + formatUnits(approveBig, 6) + " USDC in total (enough for " + approveWeeks + " weekly run" + (approveWeeks === 1 ? "" : "s") + ") and" : ""} creates the permission from your smart account, then you sign once to record it in the app. The contract never sends more than your weekly cap in any week.`
                     : separateApproval
-                    ? `Step 1 of 2. This lets the Volo contract move up to ${formatUnits(maxPerWindowBig, 6)} USDC from your wallet, your weekly cap, and nothing more. It is a token approval on-chain.`
+                    ? `Step 1 of 2. This lets the Volo contract move up to ${formatUnits(approveBig, 6)} USDC in total from your wallet, enough for ${approveWeeks} weekly run${approveWeeks === 1 ? "" : "s"}, and nothing more. The contract never sends more than your weekly cap in any week. It is a token approval on-chain.`
                     : "Step 2 of 2. This creates the permission on-chain with the limits above, then records it in the app. Your wallet will ask you to confirm twice: a transaction, then a signature."}
                 </p>
                 {allowance !== undefined && (

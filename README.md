@@ -90,7 +90,7 @@ cd frontend && npm run build         # types, lint, pages
 - The contract is unaudited, and Volo runs on a test network only.
 - One shared executor wallet sends every user's runs and pays their gas, and one worker process schedules them. If the worker is down, runs do not happen. Production would use a decentralised keeper network.
 - Anyone who knows a wallet address can read its saved recipients. Wallet sign-in sessions are needed before real money.
-- Approvals are used up by each run, so a weekly rule needs its USDC approval renewed.
+- Each run uses part of the USDC approval up. A new approval covers up to 12 weekly runs (fewer if the rule expires sooner); after that it must be renewed from the Details page, or the next run fails.
 - Schedules are in UTC, because the contract has no time zones.
 
 ## Roadmap
