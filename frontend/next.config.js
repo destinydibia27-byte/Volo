@@ -17,6 +17,8 @@ const nextConfig = {
       "@x402/evm/upto/client": false,
       "@x402/svm/exact/client": false,
     };
+    // WalletConnect pulls in optional Node-only packages; keep them out of the browser bundle.
+    config.externals = [...(config.externals || []), "pino-pretty", "lokijs", "encoding"];
     return config;
   },
 };
