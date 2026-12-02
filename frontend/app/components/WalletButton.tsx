@@ -158,7 +158,10 @@ export function WalletButton() {
 
       {isPending && slow && (
         <div role="status" className="absolute right-0 top-full z-30 mt-2 w-64 rounded-2xl border border-line bg-card p-3 text-left text-xs text-slate-600 shadow-card">
-          Waiting for {connecting}. Open the wallet extension, unlock it and approve the request.{" "}
+          Waiting for {connecting}.{" "}
+          {isMobile
+            ? "Check your wallet app for a request, unlock it and approve."
+            : "Open the wallet extension, unlock it and approve the request."}{" "}
           <button className="font-semibold text-link underline" onClick={() => { reset(); setPicking(false); }}>
             Cancel
           </button>
