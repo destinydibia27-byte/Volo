@@ -30,3 +30,8 @@ export const ERC20_ABI = parseAbi([
   "function decimals() view returns (uint8)",
   "function balanceOf(address account) view returns (uint256)",
 ]);
+
+/** The one function of a Chainlink data feed that Volo reads (same one the contract calls). */
+export const PRICE_FEED_ABI = parseAbi([
+  "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+]);

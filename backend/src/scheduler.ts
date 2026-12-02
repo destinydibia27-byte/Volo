@@ -1,5 +1,5 @@
 import type { Intent } from "./schema";
-import { compare } from "./policyEngine";
+import { compare, type PriceReading, type PriceOperator } from "./policyEngine";
 
 /**
  * Pure scheduling + eligibility logic. No I/O, no clock reads (callers pass `now`),
@@ -37,6 +37,8 @@ export interface Schedulable {
   status: "active" | "paused" | "cancelled" | "expired";
   trigger: { day: Weekday };
   condition: { operator: Operator; thresholdBaseUnits: string };
+  /** Present only for a rule with a price condition (mirrors what the contract enforces). */
+  price?: { operator: PriceOperator; thresholdUnits: string; maxAgeSeconds: number };
   amountBaseUnits: string;
   timezone: string;
   expiresAt: number; // unix seconds
@@ -130,18 +132,30 @@ export function checkSchedule(a: Schedulable, now: Date): ScheduleDecision {
   return { go: true, localDate: date };
 }
 
+const PRICE_AGE_MARGIN_SECONDS = 60;
+
 export type ChainDecision = { go: true } | { go: false; reason: string };
 
 /** Step 2 (after reading chain state): should it actually send right now? */
 export function checkChainState(
   a: Schedulable,
-  snap: { balance: bigint | null; allowance: bigint | null }
+  snap: { balance: bigint | null; allowance: bigint | null; price?: PriceReading | null }
 ): ChainDecision {
   if (snap.balance === null) return { go: false, reason: "balance could not be read" };
   if (snap.allowance === null) return { go: false, reason: "allowance could not be read" };
 
   if (!compare(snap.balance, a.condition.operator, BigInt(a.condition.thresholdBaseUnits))) {
     return { go: false, reason: "balance condition not met" };
+  }
+  // Same order as the contract. Checking here means the worker only SENDS once the price condition
+  // holds, instead of sending at midnight, being refused on-chain and giving up for the day.
+  if (a.price) {
+    if (!snap.price) return { go: false, reason: "price could not be read" };
+    // A small margin: the contract judges age at block time, a moment after the worker's own clock.
+    if (snap.price.ageSeconds + PRICE_AGE_MARGIN_SECONDS > a.price.maxAgeSeconds) return { go: false, reason: "price feed is stale" };
+    if (!compare(snap.price.answer, a.price.operator, BigInt(a.price.thresholdUnits))) {
+      return { go: false, reason: "price condition not met" };
+    }
   }
   const amount = BigInt(a.amountBaseUnits);
   if (snap.balance < amount) return { go: false, reason: "balance is below the send amount" };

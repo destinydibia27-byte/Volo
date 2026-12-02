@@ -14,7 +14,7 @@ import { decodeEventLog, encodeFunctionData, erc20Abi, formatUnits, parseUnits }
 import { PULSE_ABI, ERC20_ABI } from "../../lib/abi";
 import { PULSE_CONTRACT_ADDRESS } from "../../lib/wagmiConfig";
 import { buildRegisterMessage } from "../../lib/auth";
-import { approvalAmount, approvalWeeks } from "../../lib/policyEngine";
+import { approvalAmount, approvalWeeks, formatUsd } from "../../lib/policyEngine";
 import { shortAddr } from "../../lib/explorer";
 import { Alert, DetailRow, ExplorerLink, Spinner } from "../components/ui";
 import { useActiveAccount } from "../components/useActiveAccount";
@@ -165,6 +165,12 @@ export default function Review() {
         checkResult.policy.conditionOp as number, // Op enum: 0 GT, 1 GTE, 2 LT, 3 LTE, 4 EQ
         BigInt(checkResult.policy.conditionThreshold),
       ] as const;
+      // Only for a rule with a price condition. Every value was produced by the server's policy
+      // engine from the fixed feed list, never from free text. The contract reads the feed's decimals itself.
+      const pc = checkResult.policy.price as
+        | { feed: `0x${string}`; op: number; threshold: string; maxAge: number }
+        | undefined;
+      const priceArg = pc ? { feed: pc.feed, op: pc.op, threshold: BigInt(pc.threshold), maxAge: BigInt(pc.maxAge) } : null;
 
       let receipt;
       if (useSmart) {
@@ -180,16 +186,25 @@ export default function Review() {
         }
         calls.push({
           to: PULSE_CONTRACT_ADDRESS,
-          data: encodeFunctionData({ abi: PULSE_ABI, functionName: "createPermission", args: createArgs }),
+          data: priceArg
+            ? encodeFunctionData({ abi: PULSE_ABI, functionName: "createPermissionWithPrice", args: [...createArgs, priceArg] })
+            : encodeFunctionData({ abi: PULSE_ABI, functionName: "createPermission", args: createArgs }),
         });
         ({ receipt } = await smart.send(calls));
       } else {
-        const hash = await writeContractAsync({
-          address: PULSE_CONTRACT_ADDRESS,
-          abi: PULSE_ABI,
-          functionName: "createPermission",
-          args: createArgs,
-        });
+        const hash = priceArg
+          ? await writeContractAsync({
+              address: PULSE_CONTRACT_ADDRESS,
+              abi: PULSE_ABI,
+              functionName: "createPermissionWithPrice",
+              args: [...createArgs, priceArg],
+            })
+          : await writeContractAsync({
+              address: PULSE_CONTRACT_ADDRESS,
+              abi: PULSE_ABI,
+              functionName: "createPermission",
+              args: createArgs,
+            });
         receipt = await publicClient!.waitForTransactionReceipt({ hash });
       }
 
@@ -294,6 +309,16 @@ export default function Review() {
             <dl className="mt-3">
               <DetailRow label="When">Every {cap(intent.trigger.day)} (UTC), at most once per day</DetailRow>
               <DetailRow label="Condition">{intent.condition.asset} balance {intent.condition.operator} ${intent.condition.balance} when it runs</DetailRow>
+              {intent.priceCondition && (
+                <DetailRow label="Price condition">
+                  {intent.priceCondition.asset} price {intent.priceCondition.operator} ${intent.priceCondition.price} when it runs. The contract reads the live Chainlink {intent.priceCondition.asset} / USD price and refuses a price older than {Math.round((checkResult?.policy?.price?.maxAge ?? 3600) / 60)} minutes.
+                </DetailRow>
+              )}
+              {checkResult?.priceCheck?.status === "checked" && checkResult?.policy?.price && (
+                <DetailRow label="Price right now">
+                  ${formatUsd(BigInt(checkResult.priceCheck.answer), checkResult.policy.price.decimals)}, updated {checkResult.priceCheck.ageSeconds} seconds ago
+                </DetailRow>
+              )}
               <DetailRow label="Action">Send {intent.action.amount} {intent.action.asset}</DetailRow>
               <DetailRow label="To">
                 {intent.recipientId}

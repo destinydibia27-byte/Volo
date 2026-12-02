@@ -92,7 +92,8 @@ cd frontend && npm run build         # types, lint, pages
 - Anyone who knows a wallet address can read its saved recipients. Wallet sign-in sessions are needed before real money.
 - Each run uses part of the USDC approval up. A new approval covers up to 12 weekly runs (fewer if the rule expires sooner); after that it must be renewed from the Details page, or the next run fails.
 - Schedules are in UTC, because the contract has no time zones.
+- Price rules: besides the balance condition, a rule can add an ETH price condition, for example "Every Friday, send $10 to my savings wallet when my balance is above $50 and ETH is above $1,700." The balance condition is still required. Only the ETH / USD feed is supported for now. The contract reads the live Chainlink price on every run and refuses a price older than 1 hour. The offline reader does not understand price conditions.
 
 ## Roadmap
 
-rules triggered by market prices using Chainlink data feeds (the contract supports it, the app does not yet) · an event index with The Graph · wallet login with Privy · a keeper network in place of the single worker · an audit, then mainnet.
+more price feeds beyond ETH / USD (a rule can already add an ETH price condition, see below) · an event index with The Graph · wallet login with Privy · a keeper network in place of the single worker · an audit, then mainnet.

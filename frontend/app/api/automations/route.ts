@@ -129,6 +129,18 @@ export async function POST(req: NextRequest) {
         weekday: policy.weekday,
         conditionOp: policy.conditionOp,
         conditionThreshold: policy.conditionThreshold,
+        // The chain must hold exactly this price condition, or none when the rule has none.
+        ...(policy.price
+          ? {
+              price: {
+                feed: policy.price.feed,
+                op: policy.price.op,
+                decimals: policy.price.decimals,
+                threshold: policy.price.threshold,
+                maxAge: BigInt(policy.price.maxAge),
+              },
+            }
+          : {}),
       });
       if (!check.ok) return NextResponse.json({ ok: false, reason: check.reason }, { status: 422 });
       verified = true;
@@ -155,6 +167,18 @@ export async function POST(req: NextRequest) {
       operator: intent.condition.operator,
       thresholdBaseUnits: policy.conditionThreshold.toString(),
     },
+    ...(policy.price
+      ? {
+          price: {
+            asset: policy.price.asset,
+            feed: policy.price.feed,
+            operator: policy.price.operator,
+            thresholdUnits: policy.price.threshold.toString(),
+            decimals: policy.price.decimals,
+            maxAgeSeconds: policy.price.maxAge,
+          },
+        }
+      : {}),
     timezone,
     expiresAt: policy.expiresAt,
     status: "active",

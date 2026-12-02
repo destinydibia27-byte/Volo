@@ -99,6 +99,18 @@ A person is the address that owns their automations and recipients. When `NEXT_P
 - Gas is paid by the project's ZeroDev Gas Policy, which must allow the USDC and Volo contracts. Without one nothing is sponsored.
 - If the smart account cannot be prepared, `AccountGate` explains it and points to Settings, where the person can switch back to their wallet.
 
+## Price conditions
+
+A rule can carry one optional price condition on top of its balance condition. The pieces, and who may touch what:
+
+- **The AI reader** only names an asset from a fixed list (`ETH` today), a comparison (`>`, `>=`, `<`, `<=`) and a dollar amount. It never sees or writes a feed address. `checkGrounding` then refuses a price condition the person did not state, one the model dropped (the rule would send with no price check), one whose number is really the balance, or one pointing the wrong way (above versus below).
+- **The code** owns the rest. `PRICE_FEEDS` in `policyEngine.ts` maps the asset to the Chainlink feed address, its decimals and the maximum price age (1 hour). The dollar amount is converted to the feed's decimals with the same exact-or-reject rule as USDC amounts.
+- **The contract** enforces it on every run through `createPermissionWithPrice`: it reads the feed and refuses a failing feed, a price older than the maximum age, or an unmet condition. A refusal sends nothing.
+- **The worker** checks the same things off-chain first (with a one-minute margin on the price age) and only sends when they hold, so a price that crosses the line later in the day still triggers the run, instead of the run being refused at midnight and given up for the day.
+- **Verification** after activation compares the on-chain permission with the signed rule, price condition included, before the rule is saved.
+
+The ETH / USD feed address was checked on-chain (description "ETH / USD", 8 decimals, fresh updates) before it was added. Testnet feeds can be quiet or differ from the market, so demo thresholds should sit near the live price. Revisit every value before mainnet.
+
 ## Checking your work
 
 ```

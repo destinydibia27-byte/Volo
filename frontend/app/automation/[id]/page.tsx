@@ -6,7 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useAccount, usePublicClient, useReadContract, useWriteContract } from "wagmi";
 import { encodeFunctionData, erc20Abi, formatUnits } from "viem";
 import { PULSE_CONTRACT_ADDRESS } from "../../../lib/wagmiConfig";
-import { approvalAmount, approvalWeeks } from "../../../lib/policyEngine";
+import { approvalAmount, approvalWeeks, formatUsd, formatUsdPlain, PRICE_FEEDS } from "../../../lib/policyEngine";
 import { OPERATORS, WEEKDAYS, contractEventsUrl, formatDateTime, shortAddr, utcDayToDate } from "../../../lib/explorer";
 import { Alert, ConfirmDialog, DetailRow, EmptyState, ExplorerLink, Spinner, StatusBadge } from "../../components/ui";
 import { useAutomationActions } from "../../components/useAutomationActions";
@@ -141,7 +141,14 @@ export default function AutomationDetail() {
   function copyAsNew() {
     const word = ({ ">": "above", ">=": "at least", "<": "below", "<=": "at most", "==": "exactly" } as Record<string, string>)[automation.condition.operator] ?? "above";
     const day = automation.trigger.day.charAt(0).toUpperCase() + automation.trigger.day.slice(1);
-    const text = `Every ${day}, send $${USDC(amount as bigint)} to my ${automation.recipientLabel} wallet when my balance is ${word} $${USDC(automation.condition.thresholdBaseUnits)}.`;
+    // A price condition must travel with the copy, or the new rule would silently lose it.
+    const priceWord = automation.price
+      ? (({ ">": "above", ">=": "at least", "<": "below", "<=": "at most" } as Record<string, string>)[automation.price.operator] ?? "above")
+      : "";
+    const priceBit = automation.price
+      ? ` and ETH is ${priceWord} $${formatUsdPlain(BigInt(automation.price.thresholdUnits), automation.price.decimals)}`
+      : "";
+    const text = `Every ${day}, send $${USDC(amount as bigint)} to my ${automation.recipientLabel} wallet when my balance is ${word} $${USDC(automation.condition.thresholdBaseUnits)}${priceBit}.`;
     sessionStorage.setItem("volo.prefill", text);
     router.push("/");
   }
@@ -195,6 +202,11 @@ export default function AutomationDetail() {
               {automation.condition && (
                 <DetailRow label="Condition">USDC balance {automation.condition.operator} ${USDC(automation.condition.thresholdBaseUnits)} when the run happens</DetailRow>
               )}
+              {automation.price && (
+                <DetailRow label="Price condition">
+                  ETH price {automation.price.operator} ${formatUsd(BigInt(automation.price.thresholdUnits), automation.price.decimals)} when the run happens (a price older than {Math.round(automation.price.maxAgeSeconds / 60)} minutes is refused)
+                </DetailRow>
+              )}
               <DetailRow label="Created">{new Date(automation.createdAt).toLocaleString()}</DetailRow>
               <DetailRow label="Expires">{new Date(automation.expiresAt * 1000).toLocaleDateString()}</DetailRow>
             </dl>
@@ -225,6 +237,11 @@ export default function AutomationDetail() {
                 </DetailRow>
                 <DetailRow label="Runs on">{WEEKDAYS[permission.weekday]} (UTC), once per day</DetailRow>
                 <DetailRow label="Balance condition">USDC {OPERATORS[permission.conditionOp]} ${USDC(permission.conditionThreshold)}</DetailRow>
+                {permission.priceFeed !== "0x0000000000000000000000000000000000000000" && (
+                  <DetailRow label="Price condition">
+                    {permission.priceFeed.toLowerCase() === PRICE_FEEDS.ETH.feed.toLowerCase() ? PRICE_FEEDS.ETH.pair : shortAddr(permission.priceFeed)} {OPERATORS[permission.priceOp]} ${formatUsd(permission.priceThreshold, permission.priceDecimals)}, no older than {Math.round(Number(permission.maxPriceAge) / 60)} min
+                  </DetailRow>
+                )}
                 <DetailRow label="Expires">{new Date(Number(permission.expiresAt) * 1000).toLocaleDateString()}</DetailRow>
                 <DetailRow label="Last successful send">{utcDayToDate(permission.lastExecutionDay) ?? "Never"}</DetailRow>
                 <DetailRow label="Contract"><ExplorerLink kind="address" value={PULSE_CONTRACT_ADDRESS} /></DetailRow>

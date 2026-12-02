@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { formatUnits } from "viem";
 import { nextRunDate, isValidTimeZone } from "../../lib/scheduler";
+import { formatUsdPlain } from "../../lib/policyEngine";
 import { formatDateTime, shortAddr } from "../../lib/explorer";
 import { Alert, EmptyState, ExplorerLink, Spinner, StatusBadge } from "../components/ui";
 import { useAutomationActions } from "../components/useAutomationActions";
@@ -32,7 +33,8 @@ function schedule(a: any) {
   return {
     tz,
     next: prettyDate(next),
-    rule: `Every ${cap(a.trigger.day)} (${tz}) if USDC ${a.condition.operator} $${USDC(a.condition.thresholdBaseUnits)}`,
+    rule: `Every ${cap(a.trigger.day)} (${tz}) if USDC ${a.condition.operator} $${USDC(a.condition.thresholdBaseUnits)}` +
+      (a.price ? ` and ${a.price.asset} ${a.price.operator} $${formatUsdPlain(BigInt(a.price.thresholdUnits), a.price.decimals)}` : ""),
   };
 }
 

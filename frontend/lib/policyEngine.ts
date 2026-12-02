@@ -22,7 +22,37 @@ export interface ResolvedPolicy {
   weekday: number; // on-chain weekday, 0 = Sunday .. 6 = Saturday, in UTC (see ONCHAIN_WEEKDAY)
   conditionOp: number; // on-chain Op enum index (see ONCHAIN_OP)
   conditionThreshold: bigint; // balance threshold in token base units
+  /** Present only for a rule with a price condition. All of it comes from PRICE_FEEDS + the schema, never free text. */
+  price?: {
+    asset: "ETH";
+    feed: `0x${string}`;
+    op: number; // on-chain Op enum index (see ONCHAIN_OP)
+    operator: PriceOperator;
+    decimals: number; // the feed's own decimals
+    threshold: bigint; // in the feed's decimals
+    maxAge: number; // seconds; an older price makes the contract refuse the run
+  };
 }
+
+export type PriceOperator = NonNullable<Intent["priceCondition"]>["operator"];
+
+/**
+ * The only price feeds a rule can use. The model can only name an asset from this list. The feed
+ * address, decimals and maximum price age are fixed here, so no text can point a rule at some other
+ * contract. Addresses are Chainlink data feeds on Arbitrum Sepolia, checked on-chain (description
+ * "ETH / USD", 8 decimals) before being added. Revisit every value before any mainnet use.
+ */
+export const PRICE_FEEDS: Record<
+  NonNullable<Intent["priceCondition"]>["asset"],
+  { feed: `0x${string}`; decimals: number; maxAgeSeconds: number; pair: string }
+> = {
+  ETH: {
+    feed: "0xd30e2101a97dcbAeBCBC04F14C3f624E67A35165",
+    decimals: 8,
+    maxAgeSeconds: 60 * 60, // contract allows up to 7 days; a stale price refuses the run, it never sends
+    pair: "ETH / USD",
+  },
+};
 
 export class PolicyRejection extends Error {}
 
@@ -99,6 +129,24 @@ export function resolvePolicy(
     throw new PolicyRejection("Expiration must be in the future.");
   }
 
+  let price: ResolvedPolicy["price"];
+  if (intent.priceCondition) {
+    const feed = PRICE_FEEDS[intent.priceCondition.asset];
+    const threshold = toUnits(intent.priceCondition.price, feed.decimals, `the ${feed.pair} price feed`);
+    if (threshold <= 0n) {
+      throw new PolicyRejection("The price in your condition must be greater than zero.");
+    }
+    price = {
+      asset: intent.priceCondition.asset,
+      feed: feed.feed,
+      op: ONCHAIN_OP[intent.priceCondition.operator],
+      operator: intent.priceCondition.operator,
+      decimals: feed.decimals,
+      threshold,
+      maxAge: feed.maxAgeSeconds,
+    };
+  }
+
   return {
     asset: usdcAddress,
     recipient,
@@ -110,6 +158,7 @@ export function resolvePolicy(
     weekday: ONCHAIN_WEEKDAY[intent.trigger.day],
     conditionOp: ONCHAIN_OP[intent.condition.operator],
     conditionThreshold: toBaseUnits(intent.condition.balance),
+    ...(price ? { price } : {}), // key absent (not undefined) when there is no price condition
   };
 }
 
@@ -139,14 +188,26 @@ export function approvalAmount(maxPerWindow: bigint, expiresAtSeconds: number, n
  * is never quietly changed into a different number.
  */
 export function toBaseUnits(decimalString: string): bigint {
+  return toUnits(decimalString, USDC_DECIMALS, "USDC");
+}
+
+/** Decimal string -> integer units of `decimals`, exact. More decimals than that is rejected, not rounded. */
+export function toUnits(decimalString: string, decimals: number, what: string): bigint {
   const [whole, frac = ""] = decimalString.split(".");
-  if (frac.length > USDC_DECIMALS) {
+  if (frac.length > decimals) {
     throw new PolicyRejection(
-      `"${decimalString}" has more than ${USDC_DECIMALS} decimal places, which USDC cannot represent.`
+      `"${decimalString}" has more than ${decimals} decimal places, which ${what} cannot represent.`
     );
   }
-  const paddedFrac = frac.padEnd(USDC_DECIMALS, "0");
-  return BigInt(whole || "0") * 10n ** BigInt(USDC_DECIMALS) + BigInt(paddedFrac || "0");
+  const paddedFrac = frac.padEnd(decimals, "0");
+  return BigInt(whole || "0") * 10n ** BigInt(decimals) + BigInt(paddedFrac || "0");
+}
+
+/** A price in the feed's units as plain dollars, always at least two decimals: 170000000000 (8 decimals) -> "1700.00". */
+export function formatUsd(units: bigint, decimals: number): string {
+  const whole = units / 10n ** BigInt(decimals);
+  const frac = (units % 10n ** BigInt(decimals)).toString().padStart(decimals, "0");
+  return `${whole}.${frac.replace(/0+$/, "").padEnd(2, "0")}`;
 }
 
 export function formatUsdc(baseUnits: bigint): string {
@@ -154,6 +215,12 @@ export function formatUsdc(baseUnits: bigint): string {
   const frac = (baseUnits % 10n ** BigInt(USDC_DECIMALS)).toString().padStart(USDC_DECIMALS, "0");
   const trimmed = frac.replace(/0+$/, "").padEnd(2, "0");
   return `${whole}.${trimmed}`;
+}
+
+/** Like formatUsd but without needless zeros, so it can be typed back into a sentence: 1700.00 -> "1700", 1700.50 -> "1700.5". */
+export function formatUsdPlain(units: bigint, decimals: number): string {
+  const s = formatUsd(units, decimals);
+  return s.includes(".") ? s.replace(/0+$/, "").replace(/\.$/, "") : s;
 }
 
 /**
@@ -171,15 +238,25 @@ export interface RuleCheckResult {
   recipientApproved: boolean;
   currentConditionWouldPass: boolean | null; // null = balance not read
   balanceCoversExecution: boolean | null; // null = balance not read
+  /** Only present for a rule with a price condition. null = the feed could not be read just now. */
+  currentPriceConditionWouldPass?: boolean | null;
   issues: string[];
   warnings: string[];
+}
+
+/** A live read of a price feed: the answer in the feed's decimals and how old it is, in seconds. */
+export interface PriceReading {
+  answer: bigint;
+  ageSeconds: number;
 }
 
 export function checkRule(
   policy: ResolvedPolicy,
   currentBalanceBaseUnits: bigint | null,
   conditionOperator: Intent["condition"]["operator"],
-  conditionThresholdBaseUnits: bigint
+  conditionThresholdBaseUnits: bigint,
+  /** Pass the feed reading (or null if it failed) for a rule with a price condition. Omit otherwise. */
+  priceReading?: PriceReading | null
 ): RuleCheckResult {
   const issues: string[] = [];
   const warnings: string[] = [];
@@ -205,11 +282,37 @@ export function checkRule(
     }
   }
 
+  let currentPriceConditionWouldPass: boolean | null | undefined;
+  if (policy.price && priceReading !== undefined) {
+    const { price } = policy;
+    const label = `${price.asset} price`;
+    if (priceReading === null) {
+      currentPriceConditionWouldPass = null;
+      warnings.push(`The ${label} could not be read just now, so the price condition was not checked.`);
+    } else if (priceReading.ageSeconds > price.maxAge) {
+      // The contract refuses a run on a price older than this, so say so instead of guessing.
+      currentPriceConditionWouldPass = null;
+      warnings.push(
+        `The latest ${label} on this network is ${Math.round(priceReading.ageSeconds / 60)} minutes old, older than the ` +
+          `${Math.round(price.maxAge / 60)} minutes a run accepts, so it would be refused right now.`
+      );
+    } else {
+      currentPriceConditionWouldPass = compare(priceReading.answer, price.operator, price.threshold);
+      if (!currentPriceConditionWouldPass) {
+        warnings.push(
+          `${price.asset} is $${formatUsd(priceReading.answer, price.decimals)} right now, so your price condition ` +
+            `(${price.operator} $${formatUsd(price.threshold, price.decimals)}) would not pass today. This does not block approval.`
+        );
+      }
+    }
+  }
+
   return {
     wellFormed: issues.length === 0,
     recipientApproved: true, // resolvePolicy already threw if not
     currentConditionWouldPass,
     balanceCoversExecution,
+    ...(currentPriceConditionWouldPass !== undefined ? { currentPriceConditionWouldPass } : {}),
     issues,
     warnings,
   };

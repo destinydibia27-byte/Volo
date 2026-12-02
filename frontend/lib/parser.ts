@@ -20,6 +20,7 @@ Output ONLY this JSON object (no prose, no markdown fences):
 {
   "trigger": { "type": "schedule", "frequency": "weekly", "day": "<monday|tuesday|wednesday|thursday|friday|saturday|sunday>" },
   "condition": { "asset": "USDC", "operator": "<one of > >= < <= ==>", "balance": "<plain number string>" },
+  "priceCondition": { "asset": "ETH", "operator": "<one of > >= < <=>", "price": "<plain number string, US dollars>" },   (OPTIONAL: see rules)
   "action": { "type": "transfer", "asset": "USDC", "amount": "<plain number string>" },
   "recipientId": "<destination label, lower case>",
   "maxPerExecution": "<plain number string>",
@@ -28,7 +29,9 @@ Output ONLY this JSON object (no prose, no markdown fences):
 }
 
 Rules:
-- Only weekly schedules and USDC transfers are supported. For anything else (daily, monthly, swaps, other tokens, other actions) respond {"error": "unsupported: <short reason>"}.
+- Only weekly schedules and USDC transfers are supported. For anything else (daily, monthly, swaps, other tokens, other actions) respond {"error": "unsupported: <short reason>"}. A price condition on ETH ("if ETH is above $1,700") is NOT a swap or another token: it is an extra condition, see priceCondition below.
+- priceCondition is OPTIONAL. Include it ONLY when the user states a condition on the ETH price ("ETH", "Ether" and "Ethereum" all mean "ETH"). Its operator uses the same words as the balance condition, except "==" is not allowed. When the user states no price condition, OMIT the key completely (never null, never a guess). A price condition on any other asset: respond {"error": "unsupported: only the ETH price is supported"}.
+- A price condition never replaces the balance condition. If the user states a price condition but no balance condition, respond {"error": "What balance condition should it have as well, for example 'and my balance is above $50'?"}.
 - trigger.day is the weekday the user named ("every Friday" -> "friday"). If no weekday is named, respond {"error": "Which day of the week should it run?"}.
 - condition.operator: "above", "over", "more than", "greater than" -> ">". "at least", "or more", "no less than" -> ">=". "below", "under", "less than", "fewer than" -> "<". "at most", "no more than", "or less" -> "<=". "exactly", "equal to" -> "==". If the user states no balance condition, respond {"error": "What balance condition should it have, for example 'when my balance is above $100'?"}.
 - Numbers are plain digits with no "$" and no commas ("$1,000" -> "1000"). Copy numbers EXACTLY as the user meant them. Convert words and abbreviations to plain digits: "ten" -> "10", "a hundred" -> "100", "twenty-five" -> "25", "$1k" -> "1000", "2.5k" -> "2500". Never round, add, or compute anything else.
@@ -42,6 +45,9 @@ User: Every Friday, send $10 to my savings wallet when my balance is above $100.
 
 User: On Sundays move 25 USDC to rent if I have at least $1,000, no more than $50 a week.
 {"trigger":{"type":"schedule","frequency":"weekly","day":"sunday"},"condition":{"asset":"USDC","operator":">=","balance":"1000"},"action":{"type":"transfer","asset":"USDC","amount":"25"},"recipientId":"rent","maxPerExecution":"25","maxPerWindow":"50","expiresAt":"<one year after today>"}
+
+User: Every Friday, send $10 to my savings wallet when my balance is above $50 and ETH is above $1,700.
+{"trigger":{"type":"schedule","frequency":"weekly","day":"friday"},"condition":{"asset":"USDC","operator":">","balance":"50"},"priceCondition":{"asset":"ETH","operator":">","price":"1700"},"action":{"type":"transfer","asset":"USDC","amount":"10"},"recipientId":"savings","maxPerExecution":"10","maxPerWindow":"10","expiresAt":"<one year after today>"}
 
 User: Swap my ETH for USDC every day.
 {"error":"unsupported: only weekly USDC transfers are supported"}`;
@@ -103,7 +109,7 @@ export async function parseUserIntent(
 
   let intent: Intent;
   try {
-    intent = parseIntentStrict(withDefaultExpiry(parsedJson, userText, now));
+    intent = parseIntentStrict(dropNullPrice(withDefaultExpiry(parsedJson, userText, now)));
   } catch (err) {
     if (err instanceof IntentValidationError) return { ok: false, reason: UNREADABLE };
     throw err;
@@ -188,6 +194,9 @@ export function checkGrounding(userText: string, intent: Intent): string | null 
     }
   }
 
+  const priceProblem = checkPriceGrounding(userText, intent);
+  if (priceProblem) return priceProblem;
+
   const day = intent.trigger.day;
   if (!DAYS.includes(day) || !new RegExp(`\\b${day.slice(0, 3)}[a-z]*`, "i").test(userText)) {
     return "I could not find a day of the week in your message. Which day should it run?";
@@ -200,6 +209,77 @@ export function checkGrounding(userText: string, intent: Intent): string | null 
     return `I could not find "${intent.recipientId}" in your message. Where should the money go, for example "to my savings wallet"?`;
   }
   return null;
+}
+
+// ---- price condition grounding ----------------------------------------------------------------
+
+const ETH_WORD = /\b(eth|ether|ethereum)\b/gi;
+/** Where the words about the ETH price end: the next clause break or the next topic (balance, sending). */
+const PRICE_CLAUSE_END = /\b(balance|have|has|send|sends|move|moves|transfer|transfers|pay|pays|and|then)\b|[,;]|\.(\s|$)/i;
+const UP_CUES = /\b(above|over|more than|greater than|higher than|exceeds?|exceeding|reaches|reach|at least|or more)\b/i;
+const DOWN_CUES = /\b(below|under|less than|lower than|fewer than|at most|or less)\b/i;
+
+/** For every mention of ETH: the words that follow it up to the end of that clause, and the first number in them. */
+function ethClauses(text: string): { words: string; firstNumber: number | null }[] {
+  const nums = numbersWithPositions(text);
+  const out: { words: string; firstNumber: number | null }[] = [];
+  const rx = new RegExp(ETH_WORD.source, "gi");
+  let m: RegExpExecArray | null;
+  while ((m = rx.exec(text))) {
+    const start = m.index + m[0].length;
+    const rest = text.slice(start);
+    const cut = rest.search(PRICE_CLAUSE_END);
+    const end = cut < 0 ? text.length : start + cut;
+    const first = nums.find((n) => n.index >= start && n.index < end);
+    out.push({ words: text.slice(start, end), firstNumber: first ? first.value : null });
+  }
+  return out;
+}
+
+/**
+ * The price condition must be what the person wrote. The model may not add one they did not state,
+ * drop one they did (a rule that would then send with no price check at all), swap its number with
+ * the balance, or flip its direction.
+ */
+function checkPriceGrounding(userText: string, intent: Intent): string | null {
+  const mentionsEth = new RegExp(ETH_WORD.source, "i").test(userText);
+  const pc = intent.priceCondition;
+
+  if (!pc) {
+    return mentionsEth
+      ? 'I saw ETH in your message but could not read a price condition from it, so nothing was set up. Try "if ETH is above $1,700".'
+      : null;
+  }
+  if (!mentionsEth) {
+    return 'I read a price condition, but your message does not mention ETH. Please say it, for example "if ETH is above $1,700".';
+  }
+
+  const price = Number(pc.price);
+  const clauses = ethClauses(userText);
+  if (!clauses.some((c) => c.firstNumber === price)) {
+    return `I read the ETH price as $${pc.price}, but I could not match that number to the ETH price in your message. Please reword it, for example "if ETH is above $1,700".`;
+  }
+  if (intent.condition.balance !== pc.price && clauses.some((c) => c.firstNumber === Number(intent.condition.balance))) {
+    return 'I could not tell which number is the ETH price and which is the USDC balance. Please reword it, for example "when my balance is above $50 and ETH is above $1,700".';
+  }
+
+  const words = clauses.filter((c) => c.firstNumber === price).map((c) => c.words).join(" ");
+  const wantsUp = UP_CUES.test(words);
+  const wantsDown = DOWN_CUES.test(words);
+  const up = pc.operator === ">" || pc.operator === ">=";
+  if ((wantsUp && !wantsDown && !up) || (wantsDown && !wantsUp && up)) {
+    return 'I read the price condition in the opposite direction to what you wrote (above versus below). Please reword it, for example "if ETH is above $1,700".';
+  }
+  return null;
+}
+
+/** A model may write "priceCondition": null for "none". That means the same as leaving it out. */
+function dropNullPrice(json: unknown): unknown {
+  if (typeof json !== "object" || json === null) return json;
+  const o = json as Record<string, unknown>;
+  if (o.priceCondition !== null) return json;
+  const { priceCondition: _drop, ...rest } = o;
+  return rest;
 }
 
 /**
@@ -228,7 +308,8 @@ function isModelError(x: unknown): x is { error: string } {
 function explain(intent: Intent): string {
   return [
     `Every ${capitalize(intent.trigger.day)}`,
-    `IF ${intent.condition.asset} balance ${intent.condition.operator} $${intent.condition.balance}`,
+    `IF ${intent.condition.asset} balance ${intent.condition.operator} $${intent.condition.balance}` +
+      (intent.priceCondition ? ` AND ${intent.priceCondition.asset} price ${intent.priceCondition.operator} $${intent.priceCondition.price}` : ""),
     `THEN send ${intent.action.amount} ${intent.action.asset} to your "${intent.recipientId}" wallet`,
     `Capped at ${intent.maxPerExecution} per execution, ${intent.maxPerWindow} per week`,
     `Expires ${new Date(intent.expiresAt).toLocaleDateString()}`,
