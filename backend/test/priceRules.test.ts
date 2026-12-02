@@ -8,6 +8,7 @@ import {
   checkRule,
   formatUsd,
   formatUsdPlain,
+  formatUsdCents,
   toUnits,
   PolicyRejection,
   type ResolvedPolicy,
@@ -202,6 +203,18 @@ test("price: formatUsdPlain drops needless zeros so the number can be typed back
   assert.equal(formatUsdPlain(PRICE(1700.5), 8), "1700.5");
   assert.equal(formatUsdPlain(PRICE(0.25), 8), "0.25");
   assert.equal(formatUsdPlain(PRICE(1658.74552475), 8), "1658.74552475");
+});
+
+test("price: formatUsdCents rounds a live price to cents for display only", () => {
+  assert.equal(formatUsdCents(PRICE(1657.85170579), 8), "1657.85");
+  assert.equal(formatUsdCents(PRICE(1657.855), 8), "1657.86");
+  assert.equal(formatUsdCents(PRICE(1700), 8), "1700.00");
+  assert.equal(formatUsdCents(PRICE(0.004), 8), "0.00");
+});
+
+test("price: the warning shows the live price in cents but the threshold exactly", () => {
+  const fail = checkRule(priced(), 100n * USDC, ">", 50n * USDC, { answer: PRICE(1657.85170579), ageSeconds: 30 });
+  assert.match(fail.warnings.join(" "), /ETH is \$1657\.85 right now.*\(> \$1700\.00\)/);
 });
 
 const priced = (): ResolvedPolicy => resolvePolicy("demo", intent({ asset: "ETH", operator: ">", price: "1700" }), TOKEN, approved);

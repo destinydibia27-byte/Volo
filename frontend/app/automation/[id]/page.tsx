@@ -291,7 +291,7 @@ export default function AutomationDetail() {
             <dl className="mt-2">
               <DetailRow label="Approval remaining">{allowance !== undefined ? `${USDC(allowance)} USDC` : "—"}</DetailRow>
               {amount !== null && <DetailRow label="Next run needs">{USDC(amount)} USDC</DetailRow>}
-              {runsCovered !== null && <DetailRow label="Covers">{runsCovered.toString()} more run{runsCovered === 1n ? "" : "s"}</DetailRow>}
+              {runsCovered !== null && <DetailRow label="Covers">up to {runsCovered.toString()} more run{runsCovered === 1n ? "" : "s"} (the approval is shared with your other automations)</DetailRow>}
             </dl>
             {allowanceLow && (
               <Alert tone="warning" className="mt-3">

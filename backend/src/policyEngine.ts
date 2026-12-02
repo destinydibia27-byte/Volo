@@ -217,6 +217,16 @@ export function formatUsdc(baseUnits: bigint): string {
   return `${whole}.${trimmed}`;
 }
 
+/**
+ * A live price rounded to cents for display ("$1657.85"). Display only: thresholds the contract
+ * enforces are always shown exactly with formatUsd, never rounded.
+ */
+export function formatUsdCents(units: bigint, decimals: number): string {
+  const scale = 10n ** BigInt(decimals);
+  const cents = (units * 100n + scale / 2n) / scale;
+  return `${cents / 100n}.${(cents % 100n).toString().padStart(2, "0")}`;
+}
+
 /** Like formatUsd but without needless zeros, so it can be typed back into a sentence: 1700.00 -> "1700", 1700.50 -> "1700.5". */
 export function formatUsdPlain(units: bigint, decimals: number): string {
   const s = formatUsd(units, decimals);
@@ -300,7 +310,7 @@ export function checkRule(
       currentPriceConditionWouldPass = compare(priceReading.answer, price.operator, price.threshold);
       if (!currentPriceConditionWouldPass) {
         warnings.push(
-          `${price.asset} is $${formatUsd(priceReading.answer, price.decimals)} right now, so your price condition ` +
+          `${price.asset} is $${formatUsdCents(priceReading.answer, price.decimals)} right now, so your price condition ` +
             `(${price.operator} $${formatUsd(price.threshold, price.decimals)}) would not pass today. This does not block approval.`
         );
       }

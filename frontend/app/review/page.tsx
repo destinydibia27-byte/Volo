@@ -14,7 +14,7 @@ import { decodeEventLog, encodeFunctionData, erc20Abi, formatUnits, parseUnits }
 import { PULSE_ABI, ERC20_ABI } from "../../lib/abi";
 import { PULSE_CONTRACT_ADDRESS } from "../../lib/wagmiConfig";
 import { buildRegisterMessage } from "../../lib/auth";
-import { approvalAmount, approvalWeeks, formatUsd } from "../../lib/policyEngine";
+import { APPROVAL_WEEKS, approvalAmount, approvalWeeks, formatUsdCents } from "../../lib/policyEngine";
 import { shortAddr } from "../../lib/explorer";
 import { Alert, DetailRow, ExplorerLink, Spinner } from "../components/ui";
 import { useActiveAccount } from "../components/useActiveAccount";
@@ -316,7 +316,7 @@ export default function Review() {
               )}
               {checkResult?.priceCheck?.status === "checked" && checkResult?.policy?.price && (
                 <DetailRow label="Price right now">
-                  ${formatUsd(BigInt(checkResult.priceCheck.answer), checkResult.policy.price.decimals)}, updated {checkResult.priceCheck.ageSeconds} seconds ago
+                  ${formatUsdCents(BigInt(checkResult.priceCheck.answer), checkResult.policy.price.decimals)}, updated {checkResult.priceCheck.ageSeconds} seconds ago
                 </DetailRow>
               )}
               <DetailRow label="Action">Send {intent.action.amount} {intent.action.asset}</DetailRow>
@@ -473,7 +473,7 @@ export default function Review() {
               <DetailRow label="What it can do">Send {intent.action.asset} only. No other transaction type.</DetailRow>
               <DetailRow label="Only sends to">{recipientAddr ? <ExplorerLink kind="address" value={recipientAddr} /> : `${intent.recipientId} (shown after the check)`}</DetailRow>
               <DetailRow label="Spending limits">${intent.maxPerExecution} per run, ${intent.maxPerWindow} per week</DetailRow>
-              <DetailRow label="Only runs when">{cap(intent.trigger.day)} (UTC), and USDC {intent.condition.operator} ${intent.condition.balance}</DetailRow>
+              <DetailRow label="Only runs when">{cap(intent.trigger.day)} (UTC), and USDC {intent.condition.operator} ${intent.condition.balance}{intent.priceCondition ? ` and ${intent.priceCondition.asset} price ${intent.priceCondition.operator} $${intent.priceCondition.price}` : ""}</DetailRow>
               <DetailRow label="Expires">{new Date(intent.expiresAt).toLocaleDateString()}</DetailRow>
               <DetailRow label="How to stop it">Pause (reversible) or cancel (permanent) from the dashboard, and revoke the USDC approval.</DetailRow>
             </dl>
@@ -486,7 +486,7 @@ export default function Review() {
             <h2 id="limits" className="text-base font-semibold text-navy">What this does not protect</h2>
             <ul className="mt-2 list-disc space-y-2 pl-4 text-sm text-slate-700">
               <li>The contract caps each run but does not fix the exact amount. The worker chooses an amount up to the per-run limit.</li>
-              <li>Your USDC approval equals your weekly cap and is used up as runs send. When it runs out, runs fail until you approve again.</li>
+              <li>Your USDC approval is used up as runs send. A new approval covers up to {APPROVAL_WEEKS} weekly runs. When it runs out, runs fail until you approve again.</li>
               <li>Nothing guarantees a run happens. The worker is a single process; if it is down, nothing is sent.</li>
               <li>Volo is an unaudited testnet prototype. Do not use funds you cannot afford to lose.</li>
             </ul>
