@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useOwnerAutomations } from "../components/useOwnerAutomations";
 import { useActiveAccount } from "../components/useActiveAccount";
+import { SHOW_INTRO_EVENT } from "../components/IntroSlides";
 
 const STEPS = [
   { n: "1", title: "Create", body: "Describe an onchain action in plain English." },
@@ -76,6 +77,9 @@ export default function Welcome() {
         Volo turns a sentence into a rule the blockchain enforces. The AI only reads your text. It can never move money. The contract
         enforces the limits you approve.
       </p>
+      <button className="btn-secondary mt-4 !py-1.5" onClick={() => window.dispatchEvent(new Event(SHOW_INTRO_EVENT))}>
+        Watch the 1-minute intro
+      </button>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
         <section className="card" aria-labelledby="how">
