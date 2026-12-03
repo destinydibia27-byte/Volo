@@ -122,10 +122,10 @@ export function ConfirmDialog({
   }, [open, busy, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy/60 p-4 sm:items-center" onClick={() => !busy && onClose()}>
+    <div className="anim-fade fixed inset-0 z-50 flex items-end justify-center bg-navy/60 p-4 sm:items-center" onClick={() => !busy && onClose()}>
       <div
         role="dialog" aria-modal="true" aria-labelledby="dialog-title"
-        className="w-full max-w-md rounded-3xl bg-card p-6 shadow-2xl"
+        className="anim-pop w-full max-w-md origin-center rounded-3xl bg-card p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 id="dialog-title" className="text-lg font-semibold text-navy">{title}</h2>

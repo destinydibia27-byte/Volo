@@ -109,14 +109,14 @@ export function IntroSlides() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/50 p-4 sm:items-center"
+      className="anim-fade fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/50 p-4 sm:items-center"
       onClick={(e) => { if (e.target === e.currentTarget) close(); }}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="intro-title"
-        className="card w-full max-w-md text-center"
+        className="card anim-pop w-full max-w-md origin-center text-center"
         onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
         onTouchEnd={(e) => {
           if (touchX.current === null) return;
@@ -135,9 +135,14 @@ export function IntroSlides() {
           )}
         </div>
 
-        <div className="mx-auto mt-4 flex h-20 w-20 items-center justify-center rounded-full bg-brand-soft">{s.art}</div>
-        <h2 id="intro-title" className="mt-5 text-2xl font-bold tracking-tight text-navy">{s.title}</h2>
-        <div className="mt-2 text-sm leading-relaxed text-slate-600" aria-live="polite">{s.body}</div>
+        <div aria-live="polite">
+          {/* Re-created for each slide, so the new slide fades in. */}
+          <div key={i} className="anim-fade">
+            <div className="mx-auto mt-4 flex h-20 w-20 items-center justify-center rounded-full bg-brand-soft">{s.art}</div>
+            <h2 id="intro-title" className="mt-5 text-2xl font-bold tracking-tight text-navy">{s.title}</h2>
+            <div className="mt-2 text-sm leading-relaxed text-slate-600">{s.body}</div>
+          </div>
+        </div>
 
         <div className="mt-6 flex justify-center gap-2" aria-hidden="true">
           {SLIDES.map((_, n) => (

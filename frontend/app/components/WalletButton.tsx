@@ -119,7 +119,7 @@ export function WalletButton() {
       </button>
 
       {picking && wallets.length > 1 && (
-        <div role="menu" aria-label="Choose a wallet" className="absolute right-0 top-full z-30 mt-2 w-56 rounded-2xl border border-line bg-card p-1.5 shadow-card">
+        <div role="menu" aria-label="Choose a wallet" className="anim-pop absolute right-0 top-full z-30 mt-2 w-56 rounded-2xl border border-line bg-card p-1.5 shadow-card">
           {wallets.map((w) => (
             <button
               key={w.uid}
@@ -135,7 +135,7 @@ export function WalletButton() {
       )}
 
       {picking && noWalletHere && (
-        <div role="menu" aria-label="Open in a wallet app" className="absolute right-0 top-full z-30 mt-2 w-64 rounded-2xl border border-line bg-card p-3 text-left text-xs text-slate-600 shadow-card">
+        <div role="menu" aria-label="Open in a wallet app" className="anim-pop absolute right-0 top-full z-30 mt-2 w-64 rounded-2xl border border-line bg-card p-3 text-left text-xs text-slate-600 shadow-card">
           <p className="mb-2">
             {isMobile
               ? "Phone browsers can't use wallet extensions. Open Volo inside your wallet app:"

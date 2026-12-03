@@ -111,7 +111,7 @@ export default function Dashboard() {
               </div>
             ))}
           </dl>
-          <div className={automations.length === 1 ? "mt-6 max-w-2xl" : "mt-6 grid gap-4 md:grid-cols-2"}>
+          <div className={automations.length === 1 ? "mt-6 max-w-2xl" : "stagger mt-6 grid gap-4 md:grid-cols-2"}>
             {automations.map((a) => (
               <AutomationCard key={a.id} a={a} actions={actions} />
             ))}
@@ -132,7 +132,7 @@ function AutomationCard({ a, actions }: { a: any; actions: ReturnType<typeof use
   const syncAction = mismatch === "cancelled" ? "cancel" : mismatch === "paused" ? "pause" : mismatch === "active" ? "resume" : null;
 
   return (
-    <article className="card flex flex-col">
+    <article className="card card-hover flex flex-col">
       <div className="flex items-start justify-between gap-3">
         <h2 className="min-w-0 text-base font-semibold leading-snug text-navy">
           <Link href={`/automation/${a.id}`} className="hover:text-link">{a.label}</Link>

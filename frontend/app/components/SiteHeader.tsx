@@ -59,7 +59,7 @@ export function SiteHeader() {
       </div>
 
       {open && (
-        <nav id="mobile-nav" aria-label="Main" className="mx-4 mb-2 rounded-3xl border border-edge bg-card px-3 py-3 shadow-card md:hidden">
+        <nav id="mobile-nav" aria-label="Main" className="anim-rise mx-4 mb-2 rounded-3xl border border-edge bg-card px-3 py-3 shadow-card md:hidden">
           <ul className="space-y-1">
             {NAV.map((n) => (
               <li key={n.href}>
