@@ -20,6 +20,7 @@ const config: Config = {
         surface: v("surface"),
         card: v("card"),
         line: v("line"),
+        edge: v("edge"),
         muted: v("muted"),
         success: { DEFAULT: v("success"), soft: v("success-soft") },
         // Only the shades the UI actually uses. Their light values equal Tailwind's defaults.

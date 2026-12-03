@@ -53,7 +53,7 @@ export function Alert({ tone = "info", title, children, className = "" }: {
   tone?: Tone; title?: string; children?: ReactNode; className?: string;
 }) {
   return (
-    <div role={tone === "danger" ? "alert" : "status"} className={`rounded-xl border p-3.5 text-sm ${TONE[tone]} ${className}`}>
+    <div role={tone === "danger" ? "alert" : "status"} className={`rounded-2xl border p-3.5 text-sm ${TONE[tone]} ${className}`}>
       {title && <p className="font-semibold">{title}</p>}
       {children && <div className={title ? "mt-1" : ""}>{children}</div>}
     </div>
@@ -62,7 +62,7 @@ export function Alert({ tone = "info", title, children, className = "" }: {
 
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-dashed border-line bg-card px-6 py-12 text-center">
+    <div className="rounded-3xl border border-edge bg-card px-6 py-12 text-center shadow-card">
       <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-soft text-link" aria-hidden="true">
         <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M12 3v4M12 17v4M3 12h4M17 12h4" /><circle cx="12" cy="12" r="3" />
@@ -125,7 +125,7 @@ export function ConfirmDialog({
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy/60 p-4 sm:items-center" onClick={() => !busy && onClose()}>
       <div
         role="dialog" aria-modal="true" aria-labelledby="dialog-title"
-        className="w-full max-w-md rounded-2xl bg-card p-6 shadow-2xl"
+        className="w-full max-w-md rounded-3xl bg-card p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 id="dialog-title" className="text-lg font-semibold text-navy">{title}</h2>
