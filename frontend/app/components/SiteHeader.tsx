@@ -20,19 +20,19 @@ export function SiteHeader() {
   const isActive = (href: string) => (href === "/" ? pathname === "/" || pathname.startsWith("/review") : pathname.startsWith(href));
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-card">
+    <header className="sticky top-0 z-40 bg-surface/80 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-5xl items-center gap-4 px-4 sm:px-6">
         <Link href="/" aria-label="Volo home" className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric">
           <Logo />
         </Link>
 
-        <nav aria-label="Main" className="ml-2 hidden items-center gap-1 md:flex">
+        <nav aria-label="Main" className="mx-auto hidden items-center gap-1 rounded-full border border-edge bg-card p-1 shadow-card md:flex">
           {NAV.map((n) => (
             <Link
               key={n.href}
               href={n.href}
               aria-current={isActive(n.href) ? "page" : undefined}
-              className={`rounded-lg px-3 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric ${
+              className={`rounded-full px-4 py-1.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric ${
                 isActive(n.href) ? "bg-brand-soft text-brand-ink" : "text-slate-600 hover:bg-surface hover:text-navy"
               }`}
             >
@@ -41,7 +41,7 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2 md:ml-0">
           <WalletButton />
           <ThemeToggle />
           <button
@@ -59,7 +59,7 @@ export function SiteHeader() {
       </div>
 
       {open && (
-        <nav id="mobile-nav" aria-label="Main" className="border-t border-line bg-card px-4 py-3 md:hidden">
+        <nav id="mobile-nav" aria-label="Main" className="anim-rise mx-4 mb-2 rounded-3xl border border-edge bg-card px-3 py-3 shadow-card md:hidden">
           <ul className="space-y-1">
             {NAV.map((n) => (
               <li key={n.href}>
@@ -67,7 +67,7 @@ export function SiteHeader() {
                   href={n.href}
                   onClick={() => setOpen(false)}
                   aria-current={isActive(n.href) ? "page" : undefined}
-                  className={`block rounded-lg px-3 py-2.5 text-sm font-semibold ${
+                  className={`block rounded-full px-4 py-2.5 text-sm font-semibold ${
                     isActive(n.href) ? "bg-brand-soft text-brand-ink" : "text-slate-700 hover:bg-surface"
                   }`}
                 >

@@ -26,12 +26,12 @@ type Msg =
 const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
 function Bubble({ from, tone = "normal", children }: { from: "user" | "assistant"; tone?: "normal" | "error"; children: React.ReactNode }) {
-  const base = "max-w-[88%] whitespace-pre-wrap break-words rounded-2xl px-4 py-3 text-[15px] leading-relaxed sm:max-w-[80%]";
+  const base = "anim-rise max-w-[88%] whitespace-pre-wrap break-words rounded-3xl px-4 py-3 text-[15px] leading-relaxed sm:max-w-[80%]";
   if (from === "user") return <div className={`${base} ml-auto rounded-br-md bg-brand text-white`}>{children}</div>;
   return (
     <div
       className={`${base} rounded-bl-md border ${
-        tone === "error" ? "border-red-300 bg-red-50 text-red-800" : "border-line bg-card text-navy shadow-card"
+        tone === "error" ? "border-red-300 bg-red-50 text-red-800" : "border-edge bg-card text-navy shadow-card"
       }`}
     >
       {children}
@@ -165,7 +165,7 @@ export default function Home() {
                 key={ex.title}
                 type="button"
                 onClick={() => { setText(ex.text); setHint(null); inputRef.current?.focus(); }}
-                className="rounded-full border border-line bg-card px-3.5 py-1.5 text-sm font-medium text-slate-700 transition hover:border-brand hover:bg-brand-soft hover:text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric"
+                className="rounded-full border border-line bg-card px-3.5 py-1.5 text-sm font-medium text-slate-700 transition motion-safe:active:scale-95 hover:border-brand hover:bg-brand-soft hover:text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric"
               >
                 {ex.title}
               </button>
@@ -230,7 +230,7 @@ export default function Home() {
       >
         {hint && <p role="alert" className="mb-2 px-2 text-xs font-medium text-red-700">{hint}</p>}
         <div className="flex items-end gap-2">
-          <div className="flex min-w-0 flex-1 items-end rounded-3xl border border-line bg-card px-4 py-2.5 focus-within:border-brand focus-within:ring-2 focus-within:ring-electric/60">
+          <div className="flex min-w-0 flex-1 items-end rounded-3xl border border-edge bg-card px-4 py-2.5 shadow-card focus-within:border-brand focus-within:ring-2 focus-within:ring-electric/60">
             <label htmlFor="message" className="sr-only">What do you want to automate?</label>
             <textarea
               id="message"

@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { formatUnits } from "viem";
 import { nextRunDate, isValidTimeZone } from "../../lib/scheduler";
+import { formatUsdPlain } from "../../lib/policyEngine";
 import { formatDateTime, shortAddr } from "../../lib/explorer";
 import { Alert, EmptyState, ExplorerLink, Spinner, StatusBadge } from "../components/ui";
+import { LogoLoader } from "../components/ui";
 import { useAutomationActions } from "../components/useAutomationActions";
 import { useOnchainPermission } from "../components/useOnchain";
 import { useOwnerAutomations } from "../components/useOwnerAutomations";
@@ -32,7 +34,8 @@ function schedule(a: any) {
   return {
     tz,
     next: prettyDate(next),
-    rule: `Every ${cap(a.trigger.day)} (${tz}) if USDC ${a.condition.operator} $${USDC(a.condition.thresholdBaseUnits)}`,
+    rule: `Every ${cap(a.trigger.day)} (${tz}) if USDC ${a.condition.operator} $${USDC(a.condition.thresholdBaseUnits)}` +
+      (a.price ? ` and ${a.price.asset} ${a.price.operator} $${formatUsdPlain(BigInt(a.price.thresholdUnits), a.price.decimals)}` : ""),
   };
 }
 
@@ -76,9 +79,7 @@ export default function Dashboard() {
       {actions.notice && <Alert tone="info" className="mt-6">{actions.notice}</Alert>}
 
       {loading ? (
-        <div className="mt-8 grid gap-4 md:grid-cols-2" aria-label="Loading automations">
-          {[0, 1].map((i) => <div key={i} className="card h-64 animate-pulse" />)}
-        </div>
+        <LogoLoader label="Loading your automations" />
       ) : !address ? (
         <div className="mt-8">
           <AccountGate what="your automations" />
@@ -109,7 +110,7 @@ export default function Dashboard() {
               </div>
             ))}
           </dl>
-          <div className={automations.length === 1 ? "mt-6 max-w-2xl" : "mt-6 grid gap-4 md:grid-cols-2"}>
+          <div className={automations.length === 1 ? "mt-6 max-w-2xl" : "stagger mt-6 grid gap-4 md:grid-cols-2"}>
             {automations.map((a) => (
               <AutomationCard key={a.id} a={a} actions={actions} />
             ))}
@@ -130,7 +131,7 @@ function AutomationCard({ a, actions }: { a: any; actions: ReturnType<typeof use
   const syncAction = mismatch === "cancelled" ? "cancel" : mismatch === "paused" ? "pause" : mismatch === "active" ? "resume" : null;
 
   return (
-    <article className="card flex flex-col">
+    <article className="card card-hover flex flex-col">
       <div className="flex items-start justify-between gap-3">
         <h2 className="min-w-0 text-base font-semibold leading-snug text-navy">
           <Link href={`/automation/${a.id}`} className="hover:text-link">{a.label}</Link>

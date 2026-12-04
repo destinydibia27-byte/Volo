@@ -7,7 +7,8 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { arbitrumSepolia } from "viem/chains";
-import { PULSE_ABI, ERC20_ABI } from "./abi";
+import { PULSE_ABI, ERC20_ABI, PRICE_FEED_ABI } from "./abi";
+import type { PriceReading } from "./policyEngine";
 
 /**
  * Thin wrapper around the PulseAutomation contract. The wallet used here
@@ -24,6 +25,31 @@ function requireEnv(name: string): string {
 }
 
 /** Read-only client: needs only an RPC, never the executor key. */
+/**
+ * Read a price feed the way the contract does (it refuses a non-positive answer or an update time of
+ * zero), and report how old the answer is. Returns null when the feed cannot be read, so callers
+ * treat "unknown" as "do not send", never as "fine".
+ */
+export async function readFeedPrice(
+  client: { readContract: (args: any) => Promise<any> },
+  feed: Address,
+  nowSeconds: number = Math.floor(Date.now() / 1000)
+): Promise<PriceReading | null> {
+  try {
+    const r = (await client.readContract({
+      address: feed,
+      abi: PRICE_FEED_ABI,
+      functionName: "latestRoundData",
+    })) as readonly [bigint, bigint, bigint, bigint, bigint];
+    const answer = r[1];
+    const updatedAt = r[3];
+    if (answer <= 0n || updatedAt === 0n) return null;
+    return { answer, ageSeconds: Math.max(0, nowSeconds - Number(updatedAt)) };
+  } catch {
+    return null;
+  }
+}
+
 export function getPublicClient() {
   const rpcUrl = requireEnv("ARBITRUM_SEPOLIA_RPC_URL");
   return createPublicClient({ chain: arbitrumSepolia, transport: http(rpcUrl) });

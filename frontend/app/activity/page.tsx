@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { contractEventsUrl, formatDateTime } from "../../lib/explorer";
 import { PULSE_CONTRACT_ADDRESS } from "../../lib/wagmiConfig";
-import { Alert, EmptyState, ExplorerLink, StatusBadge } from "../components/ui";
+import { Alert, EmptyState, ExplorerLink, LogoLoader, StatusBadge } from "../components/ui";
 import { useOwnerAutomations } from "../components/useOwnerAutomations";
 import { AccountGate } from "../components/AccountGate";
 
@@ -82,7 +82,7 @@ export default function Activity() {
             {error}
           </EmptyState>
         ) : entries === null ? (
-          <div className="card h-40 animate-pulse" aria-label="Loading" />
+          <LogoLoader label="Loading activity" />
         ) : entries.length === 0 ? (
           <EmptyState title="Nothing has run yet" action={<Link href="/" className="btn-primary">Create an automation</Link>}>
             Once an automation runs, or the contract refuses a run, it shows up here.

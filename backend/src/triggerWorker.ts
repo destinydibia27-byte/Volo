@@ -33,9 +33,11 @@ import {
   getPublicClient,
   readAllowance,
   readContractExecutor,
+  readFeedPrice,
   readTokenBalanceOf,
   type ExecutionOutcome,
 } from "./chain";
+import type { PriceReading } from "./policyEngine";
 import {
   listActiveAutomations,
   updateAutomation,
@@ -55,6 +57,8 @@ export interface WorkerDeps {
   update(id: string, fn: (r: AutomationRecord) => void): Promise<unknown>;
   readBalance(owner: Address, asset: Address): Promise<bigint>;
   readAllowance(owner: Address, asset: Address): Promise<bigint>;
+  /** Only used for rules with a price condition. Missing or failing means "price unknown": do not send. */
+  readPrice?(feed: Address): Promise<PriceReading | null>;
   execute(
     onchainId: bigint,
     amount: bigint
@@ -87,16 +91,18 @@ export async function processAutomation(
   // Only touch the network on days it could matter.
   let balance: bigint | null = null;
   let allowance: bigint | null = null;
+  let price: PriceReading | null = null;
   try {
     [balance, allowance] = await Promise.all([
       deps.readBalance(a.owner, a.asset),
       deps.readAllowance(a.owner, a.asset),
     ]);
+    if (a.price) price = (await deps.readPrice?.(a.price.feed)) ?? null;
   } catch {
     // leave nulls: checkChainState reports "could not be read" and we retry next poll
   }
 
-  const chain = checkChainState(a, { balance, allowance });
+  const chain = checkChainState(a, { balance, allowance, price });
   if (!chain.go) return { acted: false, reason: chain.reason };
 
   // Persist intent BEFORE sending. This is what makes it at-most-once.
@@ -206,6 +212,7 @@ export function realDeps(): WorkerDeps {
     listActive: listActiveAutomations,
     update: updateAutomation,
     readBalance: readTokenBalanceOf,
+    readPrice: (feed) => readFeedPrice(getPublicClient(), feed),
     readAllowance,
     execute: attemptExecution,
     log: (m) => console.log(`${new Date().toISOString()} ${m}`),

@@ -7,6 +7,9 @@ import {
   formatUsdc,
   checkRule,
   resolvePolicy,
+  approvalAmount,
+  approvalWeeks,
+  APPROVAL_WEEKS,
   PolicyRejection,
   type ResolvedPolicy,
 } from "../src/policyEngine";
@@ -234,4 +237,31 @@ test("ONCHAIN_OP covers every schema operator exactly once", () => {
   const ops = IntentSchema.shape.condition.shape.operator.options;
   assert.deepEqual([...ops].sort(), Object.keys(ONCHAIN_OP).sort());
   assert.equal(new Set(Object.values(ONCHAIN_OP)).size, ops.length);
+});
+
+// ---- approval sizing: one approval should cover several weekly runs, never past expiry ----
+
+const WEEK = 7 * 24 * 60 * 60;
+const NOW = 1_800_000_000;
+
+test("approvalWeeks: a rule that lasts a year is capped at APPROVAL_WEEKS", () => {
+  assert.equal(approvalWeeks(NOW + 52 * WEEK, NOW), APPROVAL_WEEKS);
+});
+
+test("approvalWeeks: a short rule only covers the weeks it has left", () => {
+  assert.equal(approvalWeeks(NOW + 3 * WEEK, NOW), 3);
+  assert.equal(approvalWeeks(NOW + 3 * WEEK - 1, NOW), 3); // part of a week still counts as a run
+  assert.equal(approvalWeeks(NOW + 1, NOW), 1);
+});
+
+test("approvalWeeks: never below one, even for an expired or odd expiry", () => {
+  assert.equal(approvalWeeks(NOW, NOW), 1);
+  assert.equal(approvalWeeks(NOW - 10 * WEEK, NOW), 1);
+});
+
+test("approvalAmount: weekly cap times the weeks covered, exact in base units", () => {
+  const cap = toBaseUnits("0.5");
+  assert.equal(approvalAmount(cap, NOW + 52 * WEEK, NOW), cap * BigInt(APPROVAL_WEEKS));
+  assert.equal(approvalAmount(cap, NOW + 2 * WEEK, NOW), cap * 2n);
+  assert.equal(approvalAmount(cap, NOW - 1, NOW), cap); // one week's worth at least
 });

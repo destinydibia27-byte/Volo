@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { EmptyState } from "./ui";
+import { EmptyState, LogoLoader } from "./ui";
 import { useActiveAccount } from "./useActiveAccount";
 
 /**
@@ -21,7 +21,7 @@ export function AccountGate({ what }: { what: string }) {
     );
   }
   if (a.preparing || a.walletPending) {
-    return <div className="card h-32 animate-pulse" aria-label="Preparing your account" />;
+    return <LogoLoader label="Preparing your account" />;
   }
   return (
     <EmptyState

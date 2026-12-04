@@ -14,6 +14,7 @@ import { decodeEventLog, encodeFunctionData, erc20Abi, formatUnits, parseUnits }
 import { PULSE_ABI, ERC20_ABI } from "../../lib/abi";
 import { PULSE_CONTRACT_ADDRESS } from "../../lib/wagmiConfig";
 import { buildRegisterMessage } from "../../lib/auth";
+import { APPROVAL_WEEKS, approvalAmount, approvalWeeks, formatUsdCents } from "../../lib/policyEngine";
 import { shortAddr } from "../../lib/explorer";
 import { Alert, DetailRow, ExplorerLink, Spinner } from "../components/ui";
 import { useActiveAccount } from "../components/useActiveAccount";
@@ -51,6 +52,13 @@ export default function Review() {
 
   const maxPerWindowBig = useMemo(
     () => (checkResult ? BigInt(checkResult.policy.maxPerWindow) : 0n),
+    [checkResult]
+  );
+  // The USDC approval covers several weekly runs (see approvalAmount), so a weekly rule keeps
+  // running without a trip back to renew every week. The contract still caps each week.
+  const approveWeeks = useMemo(() => (checkResult ? approvalWeeks(Number(checkResult.policy.expiresAt)) : 1), [checkResult]);
+  const approveBig = useMemo(
+    () => (checkResult ? approvalAmount(BigInt(checkResult.policy.maxPerWindow), Number(checkResult.policy.expiresAt)) : 0n),
     [checkResult]
   );
 
@@ -104,7 +112,7 @@ export default function Review() {
         address: asset!,
         abi: ERC20_ABI,
         functionName: "approve",
-        args: [PULSE_CONTRACT_ADDRESS, maxPerWindowBig],
+        args: [PULSE_CONTRACT_ADDRESS, approveBig],
       });
       await publicClient!.waitForTransactionReceipt({ hash });
       await refetchAllowance();
@@ -157,6 +165,12 @@ export default function Review() {
         checkResult.policy.conditionOp as number, // Op enum: 0 GT, 1 GTE, 2 LT, 3 LTE, 4 EQ
         BigInt(checkResult.policy.conditionThreshold),
       ] as const;
+      // Only for a rule with a price condition. Every value was produced by the server's policy
+      // engine from the fixed feed list, never from free text. The contract reads the feed's decimals itself.
+      const pc = checkResult.policy.price as
+        | { feed: `0x${string}`; op: number; threshold: string; maxAge: number }
+        | undefined;
+      const priceArg = pc ? { feed: pc.feed, op: pc.op, threshold: BigInt(pc.threshold), maxAge: BigInt(pc.maxAge) } : null;
 
       let receipt;
       if (useSmart) {
@@ -167,21 +181,30 @@ export default function Review() {
         if (needsAllowance) {
           calls.push({
             to: asset!,
-            data: encodeFunctionData({ abi: ERC20_ABI, functionName: "approve", args: [PULSE_CONTRACT_ADDRESS, maxPerWindowBig] }),
+            data: encodeFunctionData({ abi: ERC20_ABI, functionName: "approve", args: [PULSE_CONTRACT_ADDRESS, approveBig] }),
           });
         }
         calls.push({
           to: PULSE_CONTRACT_ADDRESS,
-          data: encodeFunctionData({ abi: PULSE_ABI, functionName: "createPermission", args: createArgs }),
+          data: priceArg
+            ? encodeFunctionData({ abi: PULSE_ABI, functionName: "createPermissionWithPrice", args: [...createArgs, priceArg] })
+            : encodeFunctionData({ abi: PULSE_ABI, functionName: "createPermission", args: createArgs }),
         });
         ({ receipt } = await smart.send(calls));
       } else {
-        const hash = await writeContractAsync({
-          address: PULSE_CONTRACT_ADDRESS,
-          abi: PULSE_ABI,
-          functionName: "createPermission",
-          args: createArgs,
-        });
+        const hash = priceArg
+          ? await writeContractAsync({
+              address: PULSE_CONTRACT_ADDRESS,
+              abi: PULSE_ABI,
+              functionName: "createPermissionWithPrice",
+              args: [...createArgs, priceArg],
+            })
+          : await writeContractAsync({
+              address: PULSE_CONTRACT_ADDRESS,
+              abi: PULSE_ABI,
+              functionName: "createPermission",
+              args: createArgs,
+            });
         receipt = await publicClient!.waitForTransactionReceipt({ hash });
       }
 
@@ -237,7 +260,7 @@ export default function Review() {
 
   if (!pending) return null;
   const { intent, explanation } = pending;
-  const needsAllowance = Boolean(checkResult) && (allowance ?? 0n) < maxPerWindowBig;
+  const needsAllowance = Boolean(checkResult) && (allowance ?? 0n) < approveBig;
   const recipientAddr = checkResult?.policy?.recipient as string | undefined;
   const separateApproval = needsAllowance && !useSmart; // a smart account folds the approval into the one activation
   const step = !checkResult ? 1 : separateApproval ? 2 : 3;
@@ -286,6 +309,16 @@ export default function Review() {
             <dl className="mt-3">
               <DetailRow label="When">Every {cap(intent.trigger.day)} (UTC), at most once per day</DetailRow>
               <DetailRow label="Condition">{intent.condition.asset} balance {intent.condition.operator} ${intent.condition.balance} when it runs</DetailRow>
+              {intent.priceCondition && (
+                <DetailRow label="Price condition">
+                  {intent.priceCondition.asset} price {intent.priceCondition.operator} ${intent.priceCondition.price} when it runs. The contract reads the live Chainlink {intent.priceCondition.asset} / USD price and refuses a price older than {Math.round((checkResult?.policy?.price?.maxAge ?? 3600) / 60)} minutes.
+                </DetailRow>
+              )}
+              {checkResult?.priceCheck?.status === "checked" && checkResult?.policy?.price && (
+                <DetailRow label="Price right now">
+                  ${formatUsdCents(BigInt(checkResult.priceCheck.answer), checkResult.policy.price.decimals)}, updated {checkResult.priceCheck.ageSeconds} seconds ago
+                </DetailRow>
+              )}
               <DetailRow label="Action">Send {intent.action.amount} {intent.action.asset}</DetailRow>
               <DetailRow label="To">
                 {intent.recipientId}
@@ -373,9 +406,9 @@ export default function Review() {
                 <h2 id="activate" className="text-base font-semibold text-navy">{separateApproval ? "Approve USDC spending" : "Activate"}</h2>
                 <p className="mt-1 text-sm text-slate-600">
                   {useSmart
-                    ? `One gasless transaction${needsAllowance ? " approves up to " + formatUnits(maxPerWindowBig, 6) + " USDC (your weekly cap) and" : ""} creates the permission from your smart account, then you sign once to record it in the app.`
+                    ? `One gasless transaction${needsAllowance ? " approves up to " + formatUnits(approveBig, 6) + " USDC in total (enough for " + approveWeeks + " weekly run" + (approveWeeks === 1 ? "" : "s") + ") and" : ""} creates the permission from your smart account, then you sign once to record it in the app. The contract never sends more than your weekly cap in any week.`
                     : separateApproval
-                    ? `Step 1 of 2. This lets the Volo contract move up to ${formatUnits(maxPerWindowBig, 6)} USDC from your wallet, your weekly cap, and nothing more. It is a token approval on-chain.`
+                    ? `Step 1 of 2. This lets the Volo contract move up to ${formatUnits(approveBig, 6)} USDC in total from your wallet, enough for ${approveWeeks} weekly run${approveWeeks === 1 ? "" : "s"}, and nothing more. The contract never sends more than your weekly cap in any week. It is a token approval on-chain.`
                     : "Step 2 of 2. This creates the permission on-chain with the limits above, then records it in the app. Your wallet will ask you to confirm twice: a transaction, then a signature."}
                 </p>
                 {allowance !== undefined && (
@@ -440,7 +473,7 @@ export default function Review() {
               <DetailRow label="What it can do">Send {intent.action.asset} only. No other transaction type.</DetailRow>
               <DetailRow label="Only sends to">{recipientAddr ? <ExplorerLink kind="address" value={recipientAddr} /> : `${intent.recipientId} (shown after the check)`}</DetailRow>
               <DetailRow label="Spending limits">${intent.maxPerExecution} per run, ${intent.maxPerWindow} per week</DetailRow>
-              <DetailRow label="Only runs when">{cap(intent.trigger.day)} (UTC), and USDC {intent.condition.operator} ${intent.condition.balance}</DetailRow>
+              <DetailRow label="Only runs when">{cap(intent.trigger.day)} (UTC), and USDC {intent.condition.operator} ${intent.condition.balance}{intent.priceCondition ? ` and ${intent.priceCondition.asset} price ${intent.priceCondition.operator} $${intent.priceCondition.price}` : ""}</DetailRow>
               <DetailRow label="Expires">{new Date(intent.expiresAt).toLocaleDateString()}</DetailRow>
               <DetailRow label="How to stop it">Pause (reversible) or cancel (permanent) from the dashboard, and revoke the USDC approval.</DetailRow>
             </dl>
@@ -453,7 +486,7 @@ export default function Review() {
             <h2 id="limits" className="text-base font-semibold text-navy">What this does not protect</h2>
             <ul className="mt-2 list-disc space-y-2 pl-4 text-sm text-slate-700">
               <li>The contract caps each run but does not fix the exact amount. The worker chooses an amount up to the per-run limit.</li>
-              <li>Your USDC approval equals your weekly cap and is used up as runs send. When it runs out, runs fail until you approve again.</li>
+              <li>Your USDC approval is used up as runs send. A new approval covers up to {APPROVAL_WEEKS} weekly runs. When it runs out, runs fail until you approve again.</li>
               <li>Nothing guarantees a run happens. The worker is a single process; if it is down, nothing is sent.</li>
               <li>Volo is an unaudited testnet prototype. Do not use funds you cannot afford to lose.</li>
             </ul>

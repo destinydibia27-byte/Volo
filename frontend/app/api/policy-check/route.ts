@@ -7,7 +7,7 @@ import {
   PolicyRejection,
   ApprovedRecipients,
 } from "../../../lib/policyEngine";
-import { readTokenBalance } from "../../../lib/balance";
+import { readPriceNow, readTokenBalance } from "../../../lib/balance";
 import { IntentSchema } from "../../../lib/schema";
 import { approvedRecipientsFor, USDC_ADDRESS } from "../../../lib/appConfig";
 import { listAutomationsForUser } from "../../../lib/db";
@@ -45,11 +45,14 @@ export async function POST(req: NextRequest) {
     // Explicitly NOT a prediction of state at the future trigger time.
     const threshold = toBaseUnits(parsedIntent.data.condition.balance);
     const balanceRead = await readTokenBalance(owner, policy.asset);
+    // For a rule with a price condition, also read the feed right now (informational, never blocking).
+    const priceReading = policy.price ? await readPriceNow(policy.price.feed) : undefined;
     const result = checkRule(
       policy,
       balanceRead.status === "checked" ? balanceRead.balance : null,
       parsedIntent.data.condition.operator,
-      threshold
+      threshold,
+      priceReading
     );
 
     return NextResponse.json({
@@ -66,8 +69,29 @@ export async function POST(req: NextRequest) {
         weekday: policy.weekday,
         conditionOp: policy.conditionOp,
         conditionThreshold: policy.conditionThreshold.toString(),
+        // Only for a rule with a price condition. Every field comes from code, none from free text.
+        ...(policy.price
+          ? {
+              price: {
+                asset: policy.price.asset,
+                feed: policy.price.feed,
+                op: policy.price.op,
+                operator: policy.price.operator,
+                decimals: policy.price.decimals,
+                threshold: policy.price.threshold.toString(),
+                maxAge: policy.price.maxAge,
+              },
+            }
+          : {}),
       },
       ruleCheck: result,
+      ...(policy.price
+        ? {
+            priceCheck: priceReading
+              ? { status: "checked", answer: priceReading.answer.toString(), ageSeconds: priceReading.ageSeconds }
+              : { status: "skipped" },
+          }
+        : {}),
       balanceCheck:
         balanceRead.status === "checked"
           ? { status: "checked", balance: balanceRead.balance.toString() }

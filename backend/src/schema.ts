@@ -13,6 +13,17 @@ export const ConditionSchema = z.object({
   balance: z.string().regex(/^\d+(\.\d+)?$/, "balance must be a plain decimal string"),
 });
 
+/**
+ * Optional market condition. MVP: the ETH/USD price only. The model picks an asset NAME from this
+ * fixed list; the feed address, its decimals and the maximum price age live in code (PRICE_FEEDS in
+ * policyEngine.ts), never in anything the model or the user can write.
+ */
+export const PriceConditionSchema = z.object({
+  asset: z.literal("ETH"),
+  operator: z.enum([">", ">=", "<", "<="]), // "==" means nothing for a live price
+  price: z.string().regex(/^\d+(\.\d+)?$/, "price must be a plain decimal string (US dollars)"),
+});
+
 export const TriggerSchema = z.object({
   type: z.literal("schedule"),
   frequency: z.literal("weekly"), // MVP: weekly only
@@ -28,6 +39,7 @@ export const ActionSchema = z.object({
 export const IntentSchema = z.object({
   trigger: TriggerSchema,
   condition: ConditionSchema,
+  priceCondition: PriceConditionSchema.optional(), // omitted when the person states no price condition
   action: ActionSchema,
   // recipient must already be one of the user's pre-approved addresses —
   // the parser fills in an id, it never invents or receives a raw address

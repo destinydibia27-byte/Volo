@@ -3,6 +3,7 @@ import "./globals.css";
 import type { Metadata } from "next";
 import { Providers } from "./providers";
 import { SiteHeader } from "./components/SiteHeader";
+import { IntroSlides } from "./components/IntroSlides";
 import { contractEventsUrl } from "../lib/explorer";
 import Link from "next/link";
 
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen font-sans">
         <Providers>
           <SiteHeader />
+          <IntroSlides />
           <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-10">{children}</div>
           <footer className="mx-auto max-w-5xl px-4 pb-10 text-xs text-slate-600 sm:px-6">
             <p>

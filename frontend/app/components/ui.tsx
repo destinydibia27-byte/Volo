@@ -2,6 +2,7 @@
 
 import { ReactNode, useEffect, useRef } from "react";
 import { addressUrl, shortAddr, shortHash, txUrl } from "../../lib/explorer";
+import { LogoMark } from "./Logo";
 
 export type Tone = "info" | "success" | "warning" | "danger" | "neutral";
 
@@ -12,6 +13,23 @@ const TONE: Record<Tone, string> = {
   danger: "border-red-300 bg-red-50 text-red-800",
   neutral: "border-slate-200 bg-slate-100 text-slate-700",
 };
+
+/**
+ * The loading state: the Volo mark in a round frame, floating gently up and down.
+ * Used wherever a page or section is waiting for data, instead of blank placeholder cards.
+ */
+export function LogoLoader({ label = "Loading", className = "" }: { label?: string; className?: string }) {
+  return (
+    <div role="status" aria-live="polite" className={`loader-in flex min-h-[45vh] flex-col items-center justify-center ${className}`}>
+      <span className="loader-float relative flex h-14 w-14 items-center justify-center rounded-full border border-edge bg-card shadow-card">
+        <span className="loader-halo absolute inset-0 rounded-full border border-brand" aria-hidden="true" />
+        <LogoMark className="h-6 w-auto text-brand" />
+      </span>
+      <span className="loader-shadow mt-4 h-1.5 w-9 rounded-full bg-black opacity-20 blur-[3px]" aria-hidden="true" />
+      <span className="sr-only">{label}…</span>
+    </div>
+  );
+}
 
 export function Spinner({ className = "h-4 w-4" }: { className?: string }) {
   return (
@@ -53,7 +71,7 @@ export function Alert({ tone = "info", title, children, className = "" }: {
   tone?: Tone; title?: string; children?: ReactNode; className?: string;
 }) {
   return (
-    <div role={tone === "danger" ? "alert" : "status"} className={`rounded-xl border p-3.5 text-sm ${TONE[tone]} ${className}`}>
+    <div role={tone === "danger" ? "alert" : "status"} className={`rounded-2xl border p-3.5 text-sm ${TONE[tone]} ${className}`}>
       {title && <p className="font-semibold">{title}</p>}
       {children && <div className={title ? "mt-1" : ""}>{children}</div>}
     </div>
@@ -62,7 +80,7 @@ export function Alert({ tone = "info", title, children, className = "" }: {
 
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-dashed border-line bg-card px-6 py-12 text-center">
+    <div className="rounded-3xl border border-edge bg-card px-6 py-12 text-center shadow-card">
       <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-soft text-link" aria-hidden="true">
         <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M12 3v4M12 17v4M3 12h4M17 12h4" /><circle cx="12" cy="12" r="3" />
@@ -122,10 +140,10 @@ export function ConfirmDialog({
   }, [open, busy, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy/60 p-4 sm:items-center" onClick={() => !busy && onClose()}>
+    <div className="anim-fade fixed inset-0 z-50 flex items-end justify-center bg-navy/60 p-4 sm:items-center" onClick={() => !busy && onClose()}>
       <div
         role="dialog" aria-modal="true" aria-labelledby="dialog-title"
-        className="w-full max-w-md rounded-2xl bg-card p-6 shadow-2xl"
+        className="anim-pop w-full max-w-md origin-center rounded-3xl bg-card p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 id="dialog-title" className="text-lg font-semibold text-navy">{title}</h2>

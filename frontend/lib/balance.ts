@@ -1,6 +1,8 @@
 import { createPublicClient, http, isAddress, getAddress } from "viem";
 import { arbitrumSepolia } from "viem/chains";
 import { ERC20_ABI } from "./abi";
+import { readFeedPrice } from "./chain";
+import type { PriceReading } from "./policyEngine";
 
 export type BalanceRead =
   | { status: "checked"; balance: bigint }
@@ -52,4 +54,19 @@ export async function readTokenBalance(
       reason: "Could not read your balance from the network right now.",
     };
   }
+}
+
+/**
+ * Server-side read of a price feed for the "Check rule" step. Informational only, like the balance
+ * read above: the contract is what enforces the condition. Returns null (never throws) when there is
+ * no RPC or the read fails, so the UI says "not checked" instead of guessing.
+ */
+export async function readPriceNow(feed: `0x${string}`): Promise<PriceReading | null> {
+  const rpc = process.env.ARBITRUM_SEPOLIA_RPC_URL;
+  if (!rpc) return null;
+  const client = createPublicClient({
+    chain: arbitrumSepolia,
+    transport: http(rpc, { timeout: 8_000, retryCount: 1 }),
+  });
+  return readFeedPrice(client, feed);
 }

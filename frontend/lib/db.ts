@@ -1,6 +1,7 @@
 import { promises as fs } from "fs";
 import path from "path";
 import type { Operator, RunState, Weekday } from "./scheduler";
+import type { PriceOperator } from "./policyEngine";
 
 /**
  * Deliberately minimal store for the hackathon MVP. NEVER add a field for private keys or seed
@@ -46,6 +47,8 @@ export interface AutomationRecord {
   asset: `0x${string}`;
   trigger: { day: Weekday };
   condition: { operator: Operator; thresholdBaseUnits: string };
+  /** Present only for a rule with a price condition. thresholdUnits is in the feed's own decimals. */
+  price?: { asset: "ETH"; feed: `0x${string}`; operator: PriceOperator; thresholdUnits: string; decimals: number; maxAgeSeconds: number };
   timezone: string; // IANA zone the schedule is read in. Registration always sets "UTC" to match the contract's on-chain weekday
   expiresAt: number; // unix seconds, mirrors the on-chain expiry
   status: "active" | "paused" | "cancelled" | "expired";

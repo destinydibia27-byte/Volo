@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useAccount, useSignMessage } from "wagmi";
 import type { Address, Hex } from "viem";
 import { useSmartAccount } from "./useSmartAccount";
@@ -60,6 +60,17 @@ export function useActiveAccount() {
     [isSmart, smart.sign, signMessageAsync]
   );
 
+  // Connected on a smart account but no address yet and no error: the wallet client is still arriving
+  // (the smart account only reports "loading" after that), so this is still preparing, not a failure.
+  // A safety timeout means it can never sit on the loading screen forever.
+  const waiting = isSmart && Boolean(eoa) && !smart.address && !smart.error;
+  const [gaveUp, setGaveUp] = useState(false);
+  useEffect(() => {
+    if (!waiting) { setGaveUp(false); return; }
+    const t = setTimeout(() => setGaveUp(true), 10_000);
+    return () => clearTimeout(t);
+  }, [waiting]);
+
   return {
     /** The address that owns this person's automations and recipients. */
     address,
@@ -75,6 +86,6 @@ export function useActiveAccount() {
     /** The wallet extension is still reconnecting after a page load. */
     walletPending: status === "connecting" || status === "reconnecting",
     /** Connected, but the smart account's address is still being worked out. */
-    preparing: isSmart && Boolean(eoa) && !smart.address && smart.loading,
+    preparing: waiting && !gaveUp,
   };
 }
