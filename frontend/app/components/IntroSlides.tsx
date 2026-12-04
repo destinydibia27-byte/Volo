@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useAccount } from "wagmi";
 import { WalletButton } from "./WalletButton";
+import { usePresence } from "./Presence";
 
 /** Set once the person has finished or skipped the intro, so it only greets new users. */
 const SEEN_KEY = "volo-intro-seen";
@@ -69,6 +70,7 @@ const SLIDES: Slide[] = [
 export function IntroSlides() {
   const { isConnected } = useAccount();
   const [open, setOpen] = useState(false);
+  const { mounted, leaving } = usePresence(open, 200);
   const [i, setI] = useState(0);
   const touchX = useRef<number | null>(null);
   const primaryRef = useRef<HTMLButtonElement>(null);
@@ -104,19 +106,19 @@ export function IntroSlides() {
 
   useEffect(() => { if (open) primaryRef.current?.focus(); }, [open, i]);
 
-  if (!open) return null;
+  if (!mounted) return null;
   const s = SLIDES[i];
 
   return (
     <div
-      className="anim-fade fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/50 p-4 sm:items-center"
-      onClick={(e) => { if (e.target === e.currentTarget) close(); }}
+      className={`${leaving ? "leave-fade" : "anim-fade"} fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/50 p-4 sm:items-center`}
+      onClick={(e) => { if (e.target === e.currentTarget && !leaving) close(); }}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="intro-title"
-        className="card anim-pop w-full max-w-md origin-center text-center"
+        className={`card ${leaving ? "leave-pop" : "anim-pop"} w-full max-w-md origin-center text-center`}
         onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
         onTouchEnd={(e) => {
           if (touchX.current === null) return;

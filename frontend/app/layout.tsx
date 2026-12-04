@@ -1,9 +1,10 @@
 import "@fontsource-variable/inter";
 import "./globals.css";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Providers } from "./providers";
 import { SiteHeader } from "./components/SiteHeader";
 import { IntroSlides } from "./components/IntroSlides";
+import { MobileTabBar } from "./components/MobileTabBar";
 import { contractEventsUrl } from "../lib/explorer";
 import Link from "next/link";
 
@@ -16,6 +17,9 @@ export const metadata: Metadata = {
   description: "Describe an onchain action in plain English, review the rules, and verify every transaction.",
 };
 
+// "cover" lets the page use the full phone screen so the tab bar can sit above the home bar (safe-area insets).
+export const viewport: Viewport = { viewportFit: "cover" };
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const contract = process.env.NEXT_PUBLIC_PULSE_CONTRACT_ADDRESS;
   return (
@@ -27,22 +31,21 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Providers>
           <SiteHeader />
           <IntroSlides />
+          <MobileTabBar />
           <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-10">{children}</div>
-          <footer className="mx-auto max-w-5xl px-4 pb-10 text-xs text-slate-600 sm:px-6">
+          <footer className="mx-auto max-w-2xl space-y-1 px-4 pb-28 text-center text-xs text-slate-600 sm:px-6 md:pb-10">
             <p>
               <Link className="font-medium text-link hover:underline" href="/welcome">How Volo works</Link>
-              {" · "}
-              Volo is an unaudited testnet prototype on Arbitrum Sepolia. Do not use funds you cannot afford to lose.
               {contract && (
                 <>
-                  {" "}
+                  {" · "}
                   <a className="font-medium text-link hover:underline" href={contractEventsUrl(contract)} target="_blank" rel="noopener noreferrer">
                     View the contract on Arbiscan
                   </a>
-                  .
                 </>
               )}
             </p>
+            <p className="text-muted">Volo is an unaudited testnet prototype on Arbitrum Sepolia. Do not use funds you cannot afford to lose.</p>
           </footer>
         </Providers>
       </body>

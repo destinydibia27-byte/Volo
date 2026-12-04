@@ -4,6 +4,7 @@
 
 /* Colour tokens as space-separated RGB so Tailwind can add opacity (bg-red-50/50). */
 :root {
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);  /* one easing curve for all motion: fast start, soft landing */
   --c-navy: 5 22 61;            /* main text */
   --c-surface: 236 239 245;     /* page background */
   --c-card: 255 255 255;        /* raised surfaces: cards, header, inputs */
@@ -87,7 +88,7 @@ html[data-theme="dark"] {
     @apply inline-flex items-center justify-center gap-2 rounded-full bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .input {
-    @apply w-full rounded-2xl border border-line bg-card px-4 py-3 text-sm text-navy placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-electric/60;
+    @apply w-full rounded-2xl border border-line bg-card px-4 py-3 text-sm text-navy placeholder:text-slate-400 transition focus:border-brand focus:outline-none focus:ring-2 focus:ring-electric/60;
   }
   .pill {
     @apply inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700;
@@ -101,20 +102,35 @@ html[data-theme="dark"] {
   @keyframes volo-fade { from { opacity: 0; } to { opacity: 1; } }
   @keyframes volo-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   @keyframes volo-pop { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+  /* Exits: the mirror image of the entrances above. Kept as the final state ("forwards") until removed. */
+  @keyframes volo-fade-out { to { opacity: 0; } }
+  @keyframes volo-pop-out { to { opacity: 0; transform: scale(0.97); } }
+  @keyframes volo-rise-out { to { opacity: 0; transform: translateY(-4px); } }
   @media (prefers-reduced-motion: no-preference) {
-    .anim-fade { animation: volo-fade 0.2s ease-out backwards; }
-    .anim-rise { animation: volo-rise 0.18s ease-out backwards; }
-    .anim-pop { animation: volo-pop 0.16s ease-out backwards; transform-origin: top right; }
+    .anim-fade { animation: volo-fade 0.22s var(--ease) backwards; }
+    .anim-rise { animation: volo-rise 0.28s var(--ease) backwards; }
+    .anim-pop { animation: volo-pop 0.2s var(--ease) backwards; transform-origin: top right; }
+    .leave-fade { animation: volo-fade-out 0.16s var(--ease) forwards; pointer-events: none; }
+    .leave-pop { animation: volo-pop-out 0.16s var(--ease) forwards; transform-origin: top right; pointer-events: none; }
+    .leave-rise { animation: volo-rise-out 0.16s var(--ease) forwards; pointer-events: none; }
+    /* The nav highlight slides between tabs instead of each tab switching its own background. */
+    .nav-pill.is-animated { transition: transform 0.4s var(--ease), width 0.4s var(--ease); }
+    /* Switching theme cross-fades colours instead of snapping (ThemeToggle adds this class for a moment). */
+    .theme-switching, .theme-switching *, .theme-switching *::before, .theme-switching *::after {
+      transition: background-color 0.35s var(--ease), color 0.35s var(--ease), border-color 0.35s var(--ease),
+        box-shadow 0.35s var(--ease), fill 0.35s var(--ease), stroke 0.35s var(--ease) !important;
+      transition-delay: 0s !important;
+    }
     /* Children ease in one after another. */
-    .stagger > * { animation: volo-rise 0.2s ease-out backwards; }
+    .stagger > * { animation: volo-rise 0.3s var(--ease) backwards; }
     .stagger > *:nth-child(2) { animation-delay: 0.03s; }
     .stagger > *:nth-child(3) { animation-delay: 0.06s; }
     .stagger > *:nth-child(4) { animation-delay: 0.09s; }
     .stagger > *:nth-child(n + 5) { animation-delay: 0.12s; }
     /* Expandable sections ("Advanced", "Demo tools") fade their contents in. */
-    details[open] > :not(summary) { animation: volo-rise 0.18s ease-out backwards; }
+    details[open] > :not(summary) { animation: volo-rise 0.24s var(--ease) backwards; }
     /* Cards you can interact with lift on hover (mouse only) and settle when pressed. */
-    .card-hover { transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease; }
+    .card-hover { transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease), border-color 0.25s var(--ease); }
     .card-hover:active { transform: scale(0.99); }
     /* Press feedback for buttons. */
     .btn-primary:active:not(:disabled), .btn-secondary:active:not(:disabled),
