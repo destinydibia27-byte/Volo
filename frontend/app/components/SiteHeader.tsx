@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Logo } from "./Logo";
+import { Presence } from "./Presence";
 import { ThemeToggle } from "./ThemeToggle";
 import { WalletButton } from "./WalletButton";
 
@@ -17,7 +18,24 @@ const NAV = [
 export function SiteHeader() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const navRef = useRef<HTMLElement>(null);
+  // Where the sliding highlight sits. It only animates after its first placement, so it never slides in from the corner.
+  const [pill, setPill] = useState<{ x: number; w: number; animate: boolean } | null>(null);
+  const measure = useCallback(() => {
+    const el = navRef.current?.querySelector<HTMLElement>('a[aria-current="page"]');
+    if (!el || el.offsetWidth === 0) { setPill(null); return; }
+    setPill((prev) => ({ x: el.offsetLeft, w: el.offsetWidth, animate: prev !== null }));
+  }, []);
   const isActive = (href: string) => (href === "/" ? pathname === "/" || pathname.startsWith("/review") : pathname.startsWith(href));
+
+  useEffect(() => {
+    measure();
+    const nav = navRef.current;
+    const ro = nav ? new ResizeObserver(measure) : null;
+    if (nav && ro) ro.observe(nav);
+    document.fonts?.ready.then(measure);
+    return () => ro?.disconnect();
+  }, [measure, pathname]);
 
   return (
     <header className="sticky top-0 z-40 bg-surface/80 backdrop-blur">
@@ -26,14 +44,19 @@ export function SiteHeader() {
           <Logo />
         </Link>
 
-        <nav aria-label="Main" className="mx-auto hidden items-center gap-1 rounded-full border border-edge bg-card p-1 shadow-card md:flex">
+        <nav ref={navRef} aria-label="Main" className="relative mx-auto hidden items-center gap-1 rounded-full border border-edge bg-card p-1 shadow-card md:flex">
+          <span
+            aria-hidden="true"
+            className={`nav-pill pointer-events-none absolute bottom-1 left-0 top-1 rounded-full bg-brand-soft ${pill?.animate ? "is-animated" : ""}`}
+            style={pill ? { width: pill.w, transform: `translateX(${pill.x}px)` } : { width: 0, opacity: 0 }}
+          />
           {NAV.map((n) => (
             <Link
               key={n.href}
               href={n.href}
               aria-current={isActive(n.href) ? "page" : undefined}
-              className={`rounded-full px-4 py-1.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric ${
-                isActive(n.href) ? "bg-brand-soft text-brand-ink" : "text-slate-600 hover:bg-surface hover:text-navy"
+              className={`relative z-10 rounded-full px-4 py-1.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric ${
+                isActive(n.href) ? `text-brand-ink ${pill ? "" : "bg-brand-soft"}` : "text-slate-600 hover:bg-surface hover:text-navy"
               }`}
             >
               {n.label}
@@ -58,8 +81,8 @@ export function SiteHeader() {
         </div>
       </div>
 
-      {open && (
-        <nav id="mobile-nav" aria-label="Main" className="anim-rise mx-4 mb-2 rounded-3xl border border-edge bg-card px-3 py-3 shadow-card md:hidden">
+      <Presence show={open} enter="anim-rise" leave="leave-rise">
+        <nav id="mobile-nav" aria-label="Main" className="mx-4 mb-2 rounded-3xl border border-edge bg-card px-3 py-3 shadow-card md:hidden">
           <ul className="space-y-1">
             {NAV.map((n) => (
               <li key={n.href}>
@@ -77,7 +100,7 @@ export function SiteHeader() {
             ))}
           </ul>
         </nav>
-      )}
+      </Presence>
     </header>
   );
 }

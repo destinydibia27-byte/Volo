@@ -12,6 +12,8 @@ const config: Config = {
   content: ["./app/**/*.{ts,tsx}"],
   theme: {
     extend: {
+      transitionTimingFunction: { DEFAULT: "cubic-bezier(0.22, 1, 0.36, 1)" },
+      transitionDuration: { DEFAULT: "200ms" },
       colors: {
         navy: v("navy"),
         brand: { DEFAULT: v("brand"), dark: v("brand-dark"), soft: v("brand-soft"), ink: v("brand-ink") },

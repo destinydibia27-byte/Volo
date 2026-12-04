@@ -5,6 +5,16 @@ import { useEffect, useState } from "react";
 type Theme = "light" | "dark";
 const KEY = "volo-theme";
 
+/** Runs a theme change with a short cross-fade (skipped for people who asked for reduced motion). */
+function withFade(apply: () => void) {
+  const root = document.documentElement;
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    root.classList.add("theme-switching");
+    window.setTimeout(() => root.classList.remove("theme-switching"), 450);
+  }
+  apply();
+}
+
 /**
  * Light/dark switch. The first visit follows the device setting; clicking stores an explicit
  * choice. The attribute itself is set before the page paints by the inline script in layout.tsx,
@@ -23,7 +33,7 @@ export function ThemeToggle() {
       try { stored = localStorage.getItem(KEY); } catch {}
       if (stored === "light" || stored === "dark") return;
       const next: Theme = mq.matches ? "dark" : "light";
-      document.documentElement.setAttribute("data-theme", next);
+      withFade(() => document.documentElement.setAttribute("data-theme", next));
       setTheme(next);
     };
     mq.addEventListener("change", onChange);
@@ -32,7 +42,7 @@ export function ThemeToggle() {
 
   function toggle() {
     const next: Theme = theme === "dark" ? "light" : "dark";
-    document.documentElement.setAttribute("data-theme", next);
+    withFade(() => document.documentElement.setAttribute("data-theme", next));
     try { localStorage.setItem(KEY, next); } catch {}
     setTheme(next);
   }
