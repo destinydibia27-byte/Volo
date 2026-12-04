@@ -20,11 +20,12 @@ const TONE: Record<Tone, string> = {
  */
 export function LogoLoader({ label = "Loading", className = "" }: { label?: string; className?: string }) {
   return (
-    <div role="status" aria-live="polite" className={`flex min-h-[45vh] flex-col items-center justify-center ${className}`}>
-      <span className="loader-float flex h-20 w-20 items-center justify-center rounded-full border border-edge bg-card shadow-card">
-        <LogoMark className="h-9 w-auto text-brand" />
+    <div role="status" aria-live="polite" className={`loader-in flex min-h-[45vh] flex-col items-center justify-center ${className}`}>
+      <span className="loader-float relative flex h-14 w-14 items-center justify-center rounded-full border border-edge bg-card shadow-card">
+        <span className="loader-halo absolute inset-0 rounded-full border border-brand" aria-hidden="true" />
+        <LogoMark className="h-6 w-auto text-brand" />
       </span>
-      <span className="loader-shadow mt-5 h-2 w-14 rounded-full bg-navy opacity-20 blur-[3px]" aria-hidden="true" />
+      <span className="loader-shadow mt-4 h-1.5 w-9 rounded-full bg-black opacity-20 blur-[3px]" aria-hidden="true" />
       <span className="sr-only">{label}…</span>
     </div>
   );
