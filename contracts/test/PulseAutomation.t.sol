@@ -50,7 +50,7 @@ contract PulseAutomationTest is Test {
         address indexed owner,
         address asset,
         address recipient,
-        uint256 maxPerExecution,
+        uint256 amountPerExecution,
         uint256 maxPerWindow,
         uint256 windowSeconds,
         uint256 expiresAt,
@@ -65,7 +65,7 @@ contract PulseAutomationTest is Test {
     event PermissionCancelled(uint256 indexed id);
 
     /// Default permission: Friday, condition "balance >= 0" (always true given
-    /// the user's minted balance), 10 USDC per execution and per week.
+    /// the user's minted balance), exactly 10 USDC per execution, 10 USDC per week.
     function _createDefault() internal returns (uint256) {
         vm.prank(user);
         return pulse.createPermission(
@@ -77,7 +77,7 @@ contract PulseAutomationTest is Test {
     function setUp() public {
         vm.warp(FRIDAY_TS);
         vm.prank(deployer);
-        pulse = new PulseAutomation(executor);
+        pulse = new PulseAutomation(executor, deployer);
         usdc = new MockUSDC();
 
         usdc.mint(user, 1_000 * USDC);
@@ -125,7 +125,7 @@ contract PulseAutomationTest is Test {
         assertEq(p.owner, user);
         assertEq(p.asset, address(usdc));
         assertEq(p.recipient, savings);
-        assertEq(p.maxPerExecution, 10 * USDC);
+        assertEq(p.amountPerExecution, 10 * USDC);
         assertEq(p.maxPerWindow, 10 * USDC);
         assertEq(p.windowSeconds, WEEK);
         assertEq(p.spentInWindow, 0);
@@ -245,9 +245,9 @@ contract PulseAutomationTest is Test {
         pulse.execute(999, 1);
     }
 
-    function test_execute_rejectsOverPerExecutionCap() public {
+    function test_execute_rejectsAnAmountAboveTheApprovedAmount() public {
         vm.expectEmit(true, false, false, true);
-        emit ExecutionRejected(id, "Amount exceeds per-execution limit");
+        emit ExecutionRejected(id, "Amount is not the approved amount");
         _exec(10 * USDC + 1);
         assertEq(usdc.balanceOf(savings), 0);
         assertEq(pulse.getPermission(id).spentInWindow, 0);
@@ -338,35 +338,35 @@ contract PulseAutomationTest is Test {
     function test_execute_rejectsOverWindowCap_accumulatedAcrossDays() public {
         // Window is 3 weeks and sends are one WEEK apart, so the weekday gate
         // keeps matching (always Friday) while spending accumulates toward the
-        // window cap. 6 + 4 = 10 exactly (at cap, succeeds); a third send of 1
-        // two weeks in pushes spentInWindow to 11 > maxPerWindow(10) and is
-        // rejected with the weekly-limit reason specifically (1 USDC alone is
-        // well under the 10 USDC per-execution cap).
+        // window cap. The approved amount is exactly 4 USDC per run: 4 + 4 = 8 fits
+        // under the 10 USDC cap; a third run of 4 would make 12 > 10 and is
+        // rejected with the weekly-limit reason specifically (4 USDC is the approved
+        // amount, so it is not the amount that is wrong).
         vm.prank(user);
         uint256 pid = pulse.createPermission(
-            address(usdc), savings, 10 * USDC, 10 * USDC, 3 * WEEK, _now() + 365 days,
+            address(usdc), savings, 4 * USDC, 10 * USDC, 3 * WEEK, _now() + 365 days,
             FRIDAY, PulseAutomation.Op.GTE, 0
         );
         vm.prank(executor);
-        pulse.execute(pid, 6 * USDC);
+        pulse.execute(pid, 4 * USDC);
 
         vm.warp(_now() + WEEK);
         vm.prank(executor);
         pulse.execute(pid, 4 * USDC);
-        assertEq(usdc.balanceOf(savings), 10 * USDC);
+        assertEq(usdc.balanceOf(savings), 8 * USDC);
 
         vm.warp(_now() + WEEK);
         vm.expectEmit(true, false, false, true);
         emit ExecutionRejected(pid, "Amount exceeds weekly spending limit");
         vm.prank(executor);
-        pulse.execute(pid, 1 * USDC);
-        assertEq(usdc.balanceOf(savings), 10 * USDC);
-        assertEq(pulse.getPermission(pid).spentInWindow, 10 * USDC);
+        pulse.execute(pid, 4 * USDC);
+        assertEq(usdc.balanceOf(savings), 8 * USDC);
+        assertEq(pulse.getPermission(pid).spentInWindow, 8 * USDC);
     }
 
-    function test_execute_rejectsZeroAmount() public {
+    function test_execute_rejectsZeroAmount_itIsNotTheApprovedAmount() public {
         vm.expectEmit(true, false, false, true);
-        emit ExecutionRejected(id, "Amount is zero");
+        emit ExecutionRejected(id, "Amount is not the approved amount");
         _exec(0);
         assertEq(usdc.balanceOf(savings), 0);
     }
@@ -420,7 +420,7 @@ contract PulseAutomationTest is Test {
 
         vm.prank(executor);
         vm.expectRevert();
-        pulse.execute(id, 5 * USDC);
+        pulse.execute(id, 10 * USDC);
 
         assertEq(pulse.getPermission(id).spentInWindow, 0);
         assertEq(pulse.getPermission(id).lastExecutionDay, type(uint256).max, "a revert must not consume the day either");
@@ -434,15 +434,15 @@ contract PulseAutomationTest is Test {
         // we reach the real transfer attempt and it reverts on insufficient funds)
         vm.prank(executor);
         vm.expectRevert();
-        pulse.execute(id, 5 * USDC);
+        pulse.execute(id, 10 * USDC);
         assertEq(pulse.getPermission(id).spentInWindow, 0);
     }
 
     function test_execute_neverPaysAnyoneButRecipient() public {
-        _exec(3 * USDC);
+        _exec(10 * USDC);
         assertEq(usdc.balanceOf(attacker), 0);
         assertEq(usdc.balanceOf(executor), 0);
-        assertEq(usdc.balanceOf(savings), 3 * USDC);
+        assertEq(usdc.balanceOf(savings), 10 * USDC);
     }
 
     // --------------------------------------------------------- weekday gate
@@ -462,20 +462,20 @@ contract PulseAutomationTest is Test {
         // DAY, not on the hour or the exact timestamp: a second attempt hours
         // later (and at the very last second) of that same UTC day is rejected.
         assertEq(FRIDAY_TS % DAY, 8 hours, "precondition: FRIDAY_TS is 08:00 UTC");
-        _exec(1 * USDC);
-        assertEq(usdc.balanceOf(savings), 1 * USDC);
+        _exec(10 * USDC);
+        assertEq(usdc.balanceOf(savings), 10 * USDC);
 
         vm.warp(_now() + 12 hours); // 20:00 same UTC day
         vm.expectEmit(true, false, false, true);
         emit ExecutionRejected(id, "Already executed for this UTC day");
-        _exec(1 * USDC);
+        _exec(10 * USDC);
 
         vm.warp(_now() - (_now() % DAY) + DAY - 1); // 23:59:59 same UTC day
         vm.expectEmit(true, false, false, true);
         emit ExecutionRejected(id, "Already executed for this UTC day");
-        _exec(1 * USDC);
+        _exec(10 * USDC);
 
-        assertEq(usdc.balanceOf(savings), 1 * USDC, "only the first send of the UTC day moves funds");
+        assertEq(usdc.balanceOf(savings), 10 * USDC, "only the first send of the UTC day moves funds");
     }
 
     function test_weekday_correctDaySucceeds_acrossAllSevenDays() public {
@@ -540,11 +540,11 @@ contract PulseAutomationTest is Test {
     // ------------------------------------------------------- once-per-day gate
 
     function test_oncePerDay_secondAttemptSameDayRejected() public {
-        _exec(1 * USDC);
+        _exec(10 * USDC);
         vm.expectEmit(true, false, false, true);
         emit ExecutionRejected(id, "Already executed for this UTC day");
-        _exec(1 * USDC);
-        assertEq(usdc.balanceOf(savings), 1 * USDC, "only the first send should have gone through");
+        _exec(10 * USDC);
+        assertEq(usdc.balanceOf(savings), 10 * USDC, "only the first send should have gone through");
     }
 
     function test_oncePerDay_onlyASuccessConsumesTheDay_rejectionsDoNot() public {
@@ -564,7 +564,7 @@ contract PulseAutomationTest is Test {
     }
 
     function test_oncePerDay_nextDayAllowsAgain_evenIfNotNextWeek() public {
-        _exec(1 * USDC);
+        _exec(10 * USDC);
         vm.prank(user);
         uint256 satId = pulse.createPermission(
             address(usdc), savings, 1 * USDC, 1 * USDC, WEEK, _now() + 365 days,
@@ -573,14 +573,14 @@ contract PulseAutomationTest is Test {
         vm.warp(_now() + DAY);
         vm.prank(executor);
         pulse.execute(satId, 1 * USDC);
-        assertEq(usdc.balanceOf(savings), 2 * USDC);
+        assertEq(usdc.balanceOf(savings), 11 * USDC);
     }
 
     function test_oncePerDay_nextWeekAllowsAgain() public {
-        _exec(1 * USDC);
+        _exec(10 * USDC);
         vm.warp(_now() + WEEK);
-        _exec(1 * USDC);
-        assertEq(usdc.balanceOf(savings), 2 * USDC);
+        _exec(10 * USDC);
+        assertEq(usdc.balanceOf(savings), 20 * USDC);
     }
 
     // --------------------------------------------------------- condition gate
@@ -722,8 +722,8 @@ contract PulseAutomationTest is Test {
         pulse.resume(id);
         assertEq(uint8(_status()), uint8(PulseAutomation.Status.Active));
 
-        _exec(1 * USDC);
-        assertEq(usdc.balanceOf(savings), 1 * USDC);
+        _exec(10 * USDC);
+        assertEq(usdc.balanceOf(savings), 10 * USDC);
     }
 
     function test_pause_onlyOwner() public {

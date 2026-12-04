@@ -70,7 +70,7 @@ contract PulsePriceTest is Test {
     function setUp() public {
         vm.warp(FRIDAY_TS);
         vm.prank(deployer);
-        pulse = new PulseAutomation(executor);
+        pulse = new PulseAutomation(executor, deployer);
         usdc = new MockUSDC();
         feed = new MockAggregator(8);
         feed.set(PRICE_2000, FRIDAY_TS); // fresh, ETH = $2,000
@@ -96,11 +96,12 @@ contract PulsePriceTest is Test {
         return PulseAutomation.PriceCondition({feed: address(feed), op: op, threshold: threshold, maxAge: maxAge});
     }
 
-    /// 10 USDC/10 USDC caps, Friday, balance condition trivially true, plus the given price condition.
+    /// Exactly 1 USDC per run, 10 USDC per week, Friday, balance condition trivially true,
+    /// plus the given price condition.
     function _create(PulseAutomation.PriceCondition memory pc) internal returns (uint256 pid) {
         vm.prank(user);
         pid = pulse.createPermissionWithPrice(
-            address(usdc), savings, 10 * USDC, 10 * USDC, WEEK, _now() + 365 days,
+            address(usdc), savings, 1 * USDC, 10 * USDC, WEEK, _now() + 365 days,
             FRIDAY, PulseAutomation.Op.GTE, 0, pc
         );
     }
@@ -135,7 +136,7 @@ contract PulsePriceTest is Test {
     function test_create_withoutPrice_hasNoFeedAndIgnoresFeedEntirely() public {
         vm.prank(user);
         uint256 pid = pulse.createPermission(
-            address(usdc), savings, 10 * USDC, 10 * USDC, WEEK, _now() + 365 days,
+            address(usdc), savings, 1 * USDC, 10 * USDC, WEEK, _now() + 365 days,
             FRIDAY, PulseAutomation.Op.GTE, 0
         );
         assertEq(pulse.getPermission(pid).priceFeed, address(0));
@@ -443,12 +444,12 @@ contract PulsePriceTest is Test {
         _run(pid2);
     }
 
-    function test_priceCondition_stillRespectsCaps() public {
+    function test_priceCondition_stillRequiresTheApprovedAmount() public {
         uint256 pid = _create(_price(PulseAutomation.Op.GT, 1, MAX_AGE));
         vm.expectEmit(true, false, false, true);
-        emit ExecutionRejected(pid, "Amount exceeds per-execution limit");
+        emit ExecutionRejected(pid, "Amount is not the approved amount");
         vm.prank(executor);
-        pulse.execute(pid, 10 * USDC + 1);
+        pulse.execute(pid, 1 * USDC + 1);
         assertEq(usdc.balanceOf(savings), 0);
     }
 
@@ -466,7 +467,8 @@ contract PulsePriceTest is Test {
 
     function test_trustBoundary_executorCannotSendWhilePriceConditionFails() public {
         uint256 pid = _create(_price(PulseAutomation.Op.LT, 1_500 * 1e8, MAX_AGE));
-        // The executor tries every amount it is allowed to use; none may move funds.
+        // The executor tries every amount from 1 to 10 USDC (1 is the approved amount, the rest
+        // are not); none may move funds, because the price condition fails.
         for (uint256 a = 1; a <= 10; a++) {
             vm.prank(executor);
             pulse.execute(pid, a * USDC);
@@ -528,6 +530,8 @@ contract PulsePriceTest is Test {
         uint256 pid = _create(_price(PulseAutomation.Op.GT, 1, MAX_AGE));
         vm.prank(executor);
         pulse.execute(pid, amount);
-        assertLe(usdc.balanceOf(savings), 10 * USDC);
+        // Whatever amount the executor claims, only the approved 1 USDC can ever move.
+        uint256 sent = usdc.balanceOf(savings);
+        assertTrue(sent == 0 || sent == 1 * USDC);
     }
 }

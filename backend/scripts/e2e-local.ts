@@ -45,11 +45,11 @@ async function main() {
   assert.equal(wrongDay.outcome.status, "rejected");
   assert.equal((wrongDay.outcome as any).reason, "Not the scheduled day (UTC)");
 
-  // id 3: right day, condition met, but over the per-execution cap.
+  // id 3: right day, condition met, but an amount other than the one approved at creation.
   const over = await attemptExecution(3n, amount + 1n);
-  console.log("#3 over cap ->", over.outcome);
+  console.log("#3 wrong amount ->", over.outcome);
   assert.equal(over.outcome.status, "rejected");
-  assert.equal((over.outcome as any).reason, "Amount exceeds per-execution limit");
+  assert.equal((over.outcome as any).reason, "Amount is not the approved amount");
 
   // Accounting: only #0 moved money and used up its day; rejections consume nothing.
   const p0: any = await readPermission(0n);

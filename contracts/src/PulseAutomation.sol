@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import "@openzeppelin/contracts/access/Ownable.sol";
+import "@openzeppelin/contracts/access/Ownable2Step.sol";
 import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import "./interfaces/AggregatorV3Interface.sol";
 
@@ -17,9 +17,12 @@ import "./interfaces/AggregatorV3Interface.sol";
 ///
 /// @dev Trust model: the `executor` role decides only when to CALL execute().
 ///      It cannot cause a transfer on the wrong day, with the condition unmet,
-///      more than once per day, above the caps, to the wrong recipient, or
-///      after cancellation/expiry/pause — every one of those is checked here,
-///      independent of what the executor claims. Compare this to the MVP's
+///      more than once per day, of any amount other than the one the user approved,
+///      above the weekly cap, to the wrong recipient, or after cancellation/expiry/pause
+///      — every one of those is checked here, independent of what the executor claims.
+///      The `owner` can only replace the executor (or halt all executions by setting it to
+///      address(0)); it has no access to any user's funds or permissions. The contract
+///      itself never holds funds. Compare this to the MVP's
 ///      first version, where the schedule and condition were enforced only by
 ///      the off-chain worker; a compromised or buggy worker could previously
 ///      fire on any day the caps allowed. That gap is closed as of this
@@ -33,7 +36,7 @@ import "./interfaces/AggregatorV3Interface.sol";
 ///      window of a few hours around a local day boundary; the on-chain UTC
 ///      check is authoritative in that case, and a rejected attempt is simply
 ///      retried the next scheduled day. See README for the full explanation.
-contract PulseAutomation is Ownable, ReentrancyGuard {
+contract PulseAutomation is Ownable2Step, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     enum Status { Active, Paused, Cancelled, Expired }
@@ -45,7 +48,7 @@ contract PulseAutomation is Ownable, ReentrancyGuard {
         address owner;           // user who granted the permission
         address asset;           // ERC20 token address (e.g. USDC)
         address recipient;       // sole allowed destination
-        uint256 maxPerExecution; // cap per single execution
+        uint256 amountPerExecution; // the exact amount of every execution (fixed at creation)
         uint256 maxPerWindow;    // cap within one window of `windowSeconds`
         uint256 windowSeconds;   // fixed window length (e.g. 7 days)
         uint256 expiresAt;       // unix timestamp
@@ -95,7 +98,7 @@ contract PulseAutomation is Ownable, ReentrancyGuard {
         address indexed owner,
         address asset,
         address recipient,
-        uint256 maxPerExecution,
+        uint256 amountPerExecution,
         uint256 maxPerWindow,
         uint256 windowSeconds,
         uint256 expiresAt,
@@ -123,13 +126,27 @@ contract PulseAutomation is Ownable, ReentrancyGuard {
         _;
     }
 
-    constructor(address _executor) Ownable(msg.sender) {
+    /// @param _executor the wallet that may call execute() (the automation worker).
+    /// @param _owner who controls setExecutor(). Passed in explicitly, NOT taken from the
+    ///        deployer, so a throwaway deployment key never holds any power. Use a multisig
+    ///        or hardware wallet. Ownership moves in two steps (Ownable2Step), so a typo'd
+    ///        address cannot take it over, and it can never be renounced.
+    constructor(address _executor, address _owner) Ownable(_owner) {
+        require(_executor != address(0), "Pulse: bad executor");
         executor = _executor;
     }
 
+    /// @notice Replace the executor. This is the ONLY thing the owner can do: the owner can
+    ///         never touch a user's funds or permissions. address(0) is allowed on purpose:
+    ///         nobody can call from it, so it halts every execution (an emergency stop).
     function setExecutor(address _executor) external onlyOwner {
         executor = _executor;
         emit ExecutorUpdated(_executor);
+    }
+
+    /// @dev Renouncing would freeze the executor forever (the lost-key problem again), so it is disabled.
+    function renounceOwnership() public view override onlyOwner {
+        revert("Pulse: renouncing ownership is disabled");
     }
 
     /// @dev UTC weekday per the standard Unix-epoch formula: Jan 1 1970 was a
@@ -161,7 +178,7 @@ contract PulseAutomation is Ownable, ReentrancyGuard {
     function createPermission(
         address asset,
         address recipient,
-        uint256 maxPerExecution,
+        uint256 amountPerExecution,
         uint256 maxPerWindow,
         uint256 windowSeconds,
         uint256 expiresAt,
@@ -170,7 +187,7 @@ contract PulseAutomation is Ownable, ReentrancyGuard {
         uint256 conditionThreshold
     ) external returns (uint256 id) {
         return _create(
-            asset, recipient, maxPerExecution, maxPerWindow, windowSeconds, expiresAt,
+            asset, recipient, amountPerExecution, maxPerWindow, windowSeconds, expiresAt,
             weekday, conditionOp, conditionThreshold,
             PriceCondition({feed: address(0), op: Op.GT, threshold: 0, maxAge: 0})
         );
@@ -184,7 +201,7 @@ contract PulseAutomation is Ownable, ReentrancyGuard {
     function createPermissionWithPrice(
         address asset,
         address recipient,
-        uint256 maxPerExecution,
+        uint256 amountPerExecution,
         uint256 maxPerWindow,
         uint256 windowSeconds,
         uint256 expiresAt,
@@ -197,7 +214,7 @@ contract PulseAutomation is Ownable, ReentrancyGuard {
         require(price.threshold > 0, "Pulse: bad price threshold");
         require(price.maxAge > 0 && price.maxAge <= MAX_PRICE_AGE_LIMIT, "Pulse: bad price age");
         return _create(
-            asset, recipient, maxPerExecution, maxPerWindow, windowSeconds, expiresAt,
+            asset, recipient, amountPerExecution, maxPerWindow, windowSeconds, expiresAt,
             weekday, conditionOp, conditionThreshold, price
         );
     }
@@ -205,7 +222,7 @@ contract PulseAutomation is Ownable, ReentrancyGuard {
     function _create(
         address asset,
         address recipient,
-        uint256 maxPerExecution,
+        uint256 amountPerExecution,
         uint256 maxPerWindow,
         uint256 windowSeconds,
         uint256 expiresAt,
@@ -216,7 +233,7 @@ contract PulseAutomation is Ownable, ReentrancyGuard {
     ) private returns (uint256 id) {
         require(asset != address(0), "Pulse: bad asset");
         require(recipient != address(0), "Pulse: bad recipient");
-        require(maxPerExecution > 0 && maxPerExecution <= maxPerWindow, "Pulse: bad caps");
+        require(amountPerExecution > 0 && amountPerExecution <= maxPerWindow, "Pulse: bad caps");
         require(windowSeconds > 0, "Pulse: bad window");
         require(expiresAt > block.timestamp, "Pulse: already expired");
         require(weekday <= 6, "Pulse: bad weekday");
@@ -245,7 +262,7 @@ contract PulseAutomation is Ownable, ReentrancyGuard {
             owner: msg.sender,
             asset: asset,
             recipient: recipient,
-            maxPerExecution: maxPerExecution,
+            amountPerExecution: amountPerExecution,
             maxPerWindow: maxPerWindow,
             windowSeconds: windowSeconds,
             expiresAt: expiresAt,
@@ -265,7 +282,7 @@ contract PulseAutomation is Ownable, ReentrancyGuard {
 
         emit PermissionCreated(
             id, msg.sender, asset, recipient,
-            maxPerExecution, maxPerWindow, windowSeconds, expiresAt,
+            amountPerExecution, maxPerWindow, windowSeconds, expiresAt,
             weekday, conditionOp, conditionThreshold
         );
         if (price.feed != address(0)) {
@@ -346,12 +363,11 @@ contract PulseAutomation is Ownable, ReentrancyGuard {
             }
         }
 
-        if (amount == 0) {
-            emit ExecutionRejected(id, "Amount is zero");
-            return;
-        }
-        if (amount > p.maxPerExecution) {
-            emit ExecutionRejected(id, "Amount exceeds per-execution limit");
+        // The amount is fixed when the permission is created. The executor passes it only so the
+        // call is explicit; anything other than the approved amount is refused, so a leaked
+        // executor key can never choose a different amount.
+        if (amount != p.amountPerExecution) {
+            emit ExecutionRejected(id, "Amount is not the approved amount");
             return;
         }
 

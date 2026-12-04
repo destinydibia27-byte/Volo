@@ -20,7 +20,7 @@ anvil --chain-id 421614 --silent & ANVIL_PID=$!
 trap 'kill $ANVIL_PID 2>/dev/null || true' EXIT
 sleep 3
 
-PULSE=$(EXECUTOR_ADDRESS=$EXECUTOR_ADDR forge script script/Deploy.s.sol:Deploy \
+PULSE=$(OWNER_ADDRESS=$(cast wallet address --private-key $DEPLOYER_KEY) EXECUTOR_ADDRESS=$EXECUTOR_ADDR forge script script/Deploy.s.sol:Deploy \
   --rpc-url $RPC --private-key $DEPLOYER_KEY --broadcast $EXTRA 2>&1 \
   | grep "deployed at" | awk '{print $NF}')
 USDC=$(forge create test/PulseAutomation.t.sol:MockUSDC --rpc-url $RPC --private-key $DEPLOYER_KEY \
@@ -39,7 +39,7 @@ mkperm(){ # weekday op threshold   (cap 10 USDC per execution and per week, 1 we
 mkperm $TODAY_NUM 0 100000000     # id 0: today,     balance >  100 USDC (met: user has 1000)
 mkperm $TODAY_NUM 0 5000000000    # id 1: today,     balance > 5000 USDC (NOT met)
 mkperm $OTHER_NUM 0 100000000     # id 2: tomorrow,  balance >  100 USDC (wrong weekday)
-mkperm $TODAY_NUM 0 100000000     # id 3: today,     for the per-execution-cap check
+mkperm $TODAY_NUM 0 100000000     # id 3: today,     for the approved-amount check
 
 # ---- price conditions: mock Chainlink-style feeds (ETH/USD, 8 decimals) -----------------------
 deploy_feed(){ forge create test/PulsePrice.t.sol:MockAggregator --rpc-url $RPC --private-key $DEPLOYER_KEY $EXTRA \
