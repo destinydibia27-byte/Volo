@@ -2,6 +2,7 @@
 
 import { ReactNode, useEffect, useRef } from "react";
 import { addressUrl, shortAddr, shortHash, txUrl } from "../../lib/explorer";
+import { LogoMark } from "./Logo";
 
 export type Tone = "info" | "success" | "warning" | "danger" | "neutral";
 
@@ -12,6 +13,22 @@ const TONE: Record<Tone, string> = {
   danger: "border-red-300 bg-red-50 text-red-800",
   neutral: "border-slate-200 bg-slate-100 text-slate-700",
 };
+
+/**
+ * The loading state: the Volo mark in a round frame, floating gently up and down.
+ * Used wherever a page or section is waiting for data, instead of blank placeholder cards.
+ */
+export function LogoLoader({ label = "Loading", className = "" }: { label?: string; className?: string }) {
+  return (
+    <div role="status" aria-live="polite" className={`flex min-h-[45vh] flex-col items-center justify-center ${className}`}>
+      <span className="loader-float flex h-20 w-20 items-center justify-center rounded-full border border-edge bg-card shadow-card">
+        <LogoMark className="h-9 w-auto text-brand" />
+      </span>
+      <span className="loader-shadow mt-5 h-2 w-14 rounded-full bg-navy opacity-20 blur-[3px]" aria-hidden="true" />
+      <span className="sr-only">{label}…</span>
+    </div>
+  );
+}
 
 export function Spinner({ className = "h-4 w-4" }: { className?: string }) {
   return (

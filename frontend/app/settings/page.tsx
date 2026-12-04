@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { buildRecipientRemoveMessage, buildRecipientSetMessage } from "../../lib/auth";
 import { checkRecipientAddress, normalizeLabel, MAX_RECIPIENTS_PER_USER } from "../../lib/recipients";
-import { Alert, EmptyState, ExplorerLink, Spinner } from "../components/ui";
+import { Alert, EmptyState, ExplorerLink, LogoLoader, Spinner } from "../components/ui";
 import { useActiveAccount } from "../components/useActiveAccount";
 
 type Book = Record<string, string>;
@@ -125,7 +125,7 @@ export default function Settings() {
         {!walletPending && accountCard}
         <div className="mt-8">
           {walletPending ? (
-            <div className="card h-32 animate-pulse" aria-label="Loading" />
+            <LogoLoader label="Loading your recipients" className="!min-h-[30vh]" />
           ) : account.connected ? (
             <p className="text-sm text-slate-600">Your recipients appear here once your account is ready.</p>
           ) : (

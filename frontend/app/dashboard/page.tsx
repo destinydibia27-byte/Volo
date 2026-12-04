@@ -7,6 +7,7 @@ import { nextRunDate, isValidTimeZone } from "../../lib/scheduler";
 import { formatUsdPlain } from "../../lib/policyEngine";
 import { formatDateTime, shortAddr } from "../../lib/explorer";
 import { Alert, EmptyState, ExplorerLink, Spinner, StatusBadge } from "../components/ui";
+import { LogoLoader } from "../components/ui";
 import { useAutomationActions } from "../components/useAutomationActions";
 import { useOnchainPermission } from "../components/useOnchain";
 import { useOwnerAutomations } from "../components/useOwnerAutomations";
@@ -78,9 +79,7 @@ export default function Dashboard() {
       {actions.notice && <Alert tone="info" className="mt-6">{actions.notice}</Alert>}
 
       {loading ? (
-        <div className="mt-8 grid gap-4 md:grid-cols-2" aria-label="Loading automations">
-          {[0, 1].map((i) => <div key={i} className="card h-64 animate-pulse" />)}
-        </div>
+        <LogoLoader label="Loading your automations" />
       ) : !address ? (
         <div className="mt-8">
           <AccountGate what="your automations" />

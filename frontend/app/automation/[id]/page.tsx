@@ -9,6 +9,7 @@ import { PULSE_CONTRACT_ADDRESS } from "../../../lib/wagmiConfig";
 import { approvalAmount, approvalWeeks, formatUsd, formatUsdPlain, PRICE_FEEDS } from "../../../lib/policyEngine";
 import { OPERATORS, WEEKDAYS, contractEventsUrl, formatDateTime, shortAddr, utcDayToDate } from "../../../lib/explorer";
 import { Alert, ConfirmDialog, DetailRow, EmptyState, ExplorerLink, Spinner, StatusBadge } from "../../components/ui";
+import { LogoLoader } from "../../components/ui";
 import { useAutomationActions } from "../../components/useAutomationActions";
 import { useOnchainPermission } from "../../components/useOnchain";
 import { useSmartAccount } from "../../components/useSmartAccount";
@@ -72,7 +73,7 @@ export default function AutomationDetail() {
   if (notFound) {
     return <EmptyState title="Automation not found" action={<Link href="/dashboard" className="btn-primary">Back to dashboard</Link>}>It may have been removed, or it belongs to a different data file.</EmptyState>;
   }
-  if (!automation) return <div className="card h-64 animate-pulse" aria-label="Loading" />;
+  if (!automation) return <LogoLoader label="Loading automation" />;
 
   const chain = permission?.status;
   const status = chain ?? automation.status;
