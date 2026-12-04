@@ -19,7 +19,7 @@ const NON_TEXT_INPUTS = ["checkbox", "radio", "button", "submit", "reset", "rang
  * Phone navigation: a floating pill of icon tabs at the bottom, within thumb reach.
  * Desktop uses the pill in the header instead (this is hidden from the md breakpoint up).
  */
-export function MobileTabBar() {
+export function MobileTabBar({ contractUrl }: { contractUrl?: string | null }) {
   const pathname = usePathname();
   const barRef = useRef<HTMLElement>(null);
   const [pill, setPill] = useState<{ x: number; w: number; animate: boolean } | null>(null);
@@ -65,7 +65,7 @@ export function MobileTabBar() {
 
   return (
     <div
-      className={`pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] transition-[transform,opacity,visibility] duration-300 md:hidden ${
+      className={`pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 bg-gradient-to-t from-surface from-55% to-transparent px-4 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] pt-6 transition-[transform,opacity,visibility] duration-300 md:hidden ${
         hidden ? "invisible translate-y-6 opacity-0" : ""
       }`}
     >
@@ -97,6 +97,17 @@ export function MobileTabBar() {
           );
         })}
       </nav>
+
+      {/* The two footer links sit right under the bar, so they stay in view without crowding the page. */}
+      <p className={`text-xs ${hidden ? "pointer-events-none" : "pointer-events-auto"}`}>
+        <Link className="font-medium text-link hover:underline" href="/welcome">How Volo works</Link>
+        {contractUrl && (
+          <>
+            {" · "}
+            <a className="font-medium text-link hover:underline" href={contractUrl} target="_blank" rel="noopener noreferrer">View the contract on Arbiscan</a>
+          </>
+        )}
+      </p>
     </div>
   );
 }
