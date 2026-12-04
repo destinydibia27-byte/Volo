@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useAccount, useConnect, useDisconnect, useSwitchChain } from "wagmi";
 import { arbitrumSepolia } from "wagmi/chains";
-import { shortAddr } from "../../lib/explorer";
+import { AccountMenu } from "./AccountMenu";
 import { Presence } from "./Presence";
 import { Spinner } from "./ui";
 
@@ -51,32 +51,15 @@ export function WalletButton() {
   }, [picking]);
 
   if (isConnected && address) {
-    const wrongNetwork = !chain;
     return (
-      <div className="flex items-center gap-1.5">
-        <div className="flex items-center gap-2 rounded-full border border-edge bg-card px-3 py-1.5 text-sm shadow-card" title={address}>
-          <span
-            className={`h-2 w-2 rounded-full ${wrongNetwork ? "bg-amber-500" : "bg-success"}`}
-            aria-hidden="true"
-          />
-          <span className="sr-only">{wrongNetwork ? "Wrong network" : "Connected"}:</span>
-          <span className="font-mono text-[13px] font-medium text-navy">{shortAddr(address)}</span>
-          <span className="hidden text-xs text-muted lg:inline">{wrongNetwork ? "Wrong network" : chain.name}</span>
-        </div>
-        {wrongNetwork && (
-          <button
-            className="btn-secondary !px-3 !py-1.5"
-            disabled={switching}
-            onClick={() => switchChain({ chainId: arbitrumSepolia.id })}
-          >
-            {switching ? "Switching…" : "Switch to Arbitrum Sepolia"}
-          </button>
-        )}
-        <button className="btn-ghost !px-2 !py-1.5" onClick={() => disconnect()} aria-label="Disconnect wallet">
-          <span className="hidden sm:inline">Disconnect</span>
-          <span className="sm:hidden" aria-hidden="true">✕</span>
-        </button>
-      </div>
+      <AccountMenu
+        address={address}
+        networkName={chain?.name ?? "Wrong network"}
+        wrongNetwork={!chain}
+        switching={switching}
+        onSwitch={() => switchChain({ chainId: arbitrumSepolia.id })}
+        onDisconnect={() => disconnect()}
+      />
     );
   }
 
