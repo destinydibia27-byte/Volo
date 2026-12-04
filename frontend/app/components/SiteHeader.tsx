@@ -3,21 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { NAV, isActivePath } from "./nav";
 import { Logo } from "./Logo";
-import { Presence } from "./Presence";
 import { ThemeToggle } from "./ThemeToggle";
 import { WalletButton } from "./WalletButton";
 
-const NAV = [
-  { href: "/", label: "Automate" },
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/activity", label: "Activity" },
-  { href: "/settings", label: "Settings" },
-];
-
 export function SiteHeader() {
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
   const navRef = useRef<HTMLElement>(null);
   // Where the sliding highlight sits. It only animates after its first placement, so it never slides in from the corner.
   const [pill, setPill] = useState<{ x: number; w: number; animate: boolean } | null>(null);
@@ -26,7 +18,7 @@ export function SiteHeader() {
     if (!el || el.offsetWidth === 0) { setPill(null); return; }
     setPill((prev) => ({ x: el.offsetLeft, w: el.offsetWidth, animate: prev !== null }));
   }, []);
-  const isActive = (href: string) => (href === "/" ? pathname === "/" || pathname.startsWith("/review") : pathname.startsWith(href));
+  const isActive = (href: string) => isActivePath(pathname, href);
 
   useEffect(() => {
     measure();
@@ -73,40 +65,9 @@ export function SiteHeader() {
         <div className="relative ml-auto flex items-center gap-2 md:ml-0 md:justify-self-end">
           <WalletButton />
           <ThemeToggle />
-          <button
-            className="icon-btn md:hidden"
-            aria-expanded={open}
-            aria-controls="mobile-nav"
-            aria-label={open ? "Close menu" : "Open menu"}
-            onClick={() => setOpen((o) => !o)}
-          >
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
-              {open ? <path d="M6 6l12 12M18 6 6 18" /> : <path d="M5 7h14M5 12h14M5 17h14" />}
-            </svg>
-          </button>
         </div>
       </div>
 
-      <Presence show={open} enter="anim-rise" leave="leave-rise">
-        <nav id="mobile-nav" aria-label="Main" className="mx-4 mb-2 rounded-3xl border border-edge bg-card px-3 py-3 shadow-card md:hidden">
-          <ul className="space-y-1">
-            {NAV.map((n) => (
-              <li key={n.href}>
-                <Link
-                  href={n.href}
-                  onClick={() => setOpen(false)}
-                  aria-current={isActive(n.href) ? "page" : undefined}
-                  className={`block rounded-full px-4 py-2.5 text-sm font-semibold ${
-                    isActive(n.href) ? "bg-brand-soft text-brand-ink" : "text-slate-700 hover:bg-surface"
-                  }`}
-                >
-                  {n.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </Presence>
     </header>
   );
 }
