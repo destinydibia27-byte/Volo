@@ -39,10 +39,16 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 bg-surface/80 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-5xl items-center gap-4 px-4 sm:px-6">
-        <Link href="/" aria-label="Volo home" className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric">
-          <Logo />
-        </Link>
+      <div className="mx-auto flex h-16 max-w-5xl items-center gap-4 px-4 sm:px-6 md:grid md:grid-cols-[1fr_auto_1fr]">
+        <div className="flex items-center gap-2.5 md:justify-self-start">
+          <Link href="/" aria-label="Volo home" className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric">
+            <Logo />
+          </Link>
+          <span className="hidden items-center gap-1.5 rounded-full border border-edge bg-card px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600 lg:inline-flex" title="Volo runs on the Arbitrum Sepolia test network">
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+            Testnet
+          </span>
+        </div>
 
         <nav ref={navRef} aria-label="Main" className="relative mx-auto hidden items-center gap-1 rounded-full border border-edge bg-card p-1 shadow-card md:flex">
           <span
@@ -64,7 +70,7 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-2 md:ml-0">
+        <div className="ml-auto flex items-center gap-2 md:ml-0 md:justify-self-end">
           <WalletButton />
           <ThemeToggle />
           <button

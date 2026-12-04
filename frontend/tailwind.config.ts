@@ -9,6 +9,8 @@ import type { Config } from "tailwindcss";
 const v = (name: string) => `rgb(var(--c-${name}) / <alpha-value>)`;
 
 const config: Config = {
+  // Hover colours apply only on devices that can really hover, so a tap on a phone never leaves a button "stuck" highlighted.
+  future: { hoverOnlyWhenSupported: true },
   content: ["./app/**/*.{ts,tsx}"],
   theme: {
     extend: {

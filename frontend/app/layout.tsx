@@ -28,21 +28,19 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <SiteHeader />
           <IntroSlides />
           <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-10">{children}</div>
-          <footer className="mx-auto max-w-5xl px-4 pb-10 text-xs text-slate-600 sm:px-6">
+          <footer className="mx-auto max-w-2xl space-y-1 px-4 pb-10 text-center text-xs text-slate-600 sm:px-6">
             <p>
               <Link className="font-medium text-link hover:underline" href="/welcome">How Volo works</Link>
-              {" · "}
-              Volo is an unaudited testnet prototype on Arbitrum Sepolia. Do not use funds you cannot afford to lose.
               {contract && (
                 <>
-                  {" "}
+                  {" · "}
                   <a className="font-medium text-link hover:underline" href={contractEventsUrl(contract)} target="_blank" rel="noopener noreferrer">
                     View the contract on Arbiscan
                   </a>
-                  .
                 </>
               )}
             </p>
+            <p className="text-muted">Volo is an unaudited testnet prototype on Arbitrum Sepolia. Do not use funds you cannot afford to lose.</p>
           </footer>
         </Providers>
       </body>

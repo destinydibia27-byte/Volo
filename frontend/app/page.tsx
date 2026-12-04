@@ -147,7 +147,7 @@ export default function Home() {
 
   return (
     <main className="mx-auto flex min-h-[calc(100dvh-11rem)] w-full max-w-2xl flex-col">
-      <div className="flex-1 space-y-3 pb-6 pt-2" role="log" aria-live="polite" aria-label="Conversation with Volo">
+      <div className={`flex-1 pb-6 pt-2 ${started ? "space-y-3" : "flex flex-col items-start gap-3"}`} role="log" aria-live="polite" aria-label="Conversation with Volo">
         {started && (
           <div className="flex justify-end">
             <button type="button" onClick={startOver} className="rounded-full px-3 py-1 text-xs font-semibold text-link hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric">
@@ -159,7 +159,7 @@ export default function Home() {
         <Bubble from="assistant">What do you want to automate?</Bubble>
 
         {!started && (
-          <div className="flex flex-wrap gap-2 pt-1" aria-label="Examples">
+          <div className="flex flex-wrap gap-2 pt-1 max-sm:mt-auto" aria-label="Examples">
             {EXAMPLES.map((ex) => (
               <button
                 key={ex.title}
