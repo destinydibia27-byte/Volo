@@ -14,8 +14,8 @@ export interface ApprovedRecipients {
 export interface ResolvedPolicy {
   asset: `0x${string}`; // USDC token address on the target chain
   recipient: `0x${string}`;
-  amount: bigint; // what each run actually sends (<= maxPerExecution)
-  maxPerExecution: bigint; // in token base units
+  amount: bigint; // what each run sends, exactly
+  maxPerExecution: bigint; // in token base units. Always equal to `amount`: it is stored on-chain as the fixed amount of every run
   maxPerWindow: bigint;
   windowSeconds: number; // 7 * 24 * 60 * 60 for weekly
   expiresAt: number; // unix seconds
@@ -115,13 +115,17 @@ export function resolvePolicy(
   if (amount <= 0n) {
     throw new PolicyRejection("The amount to send must be greater than zero.");
   }
-  if (amount > maxPerExecution) {
-    // Without this, a rule could be approved that the contract rejects on every run.
-    throw new PolicyRejection("The amount sent each time cannot exceed the per-execution cap.");
+  if (amount !== maxPerExecution) {
+    // The contract fixes the exact amount of every run when the permission is created, so there is no
+    // separate per-run limit: the value stored on-chain IS the amount. A rule that states a different
+    // one would be refused by the contract on every run, so it is refused here instead.
+    throw new PolicyRejection(
+      `Volo sends exactly the same amount every run, so a separate per-run limit (${intent.maxPerExecution}) that differs from the amount (${intent.action.amount}) is not supported. Leave it out, or make it the same as the amount.`
+    );
   }
 
   if (maxPerExecution > maxPerWindow) {
-    throw new PolicyRejection("Per-execution cap cannot exceed the weekly cap.");
+    throw new PolicyRejection("The amount sent each time cannot exceed the weekly cap.");
   }
 
   const expiresAt = Math.floor(new Date(intent.expiresAt).getTime() / 1000);

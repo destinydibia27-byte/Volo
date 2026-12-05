@@ -64,6 +64,7 @@ scripts/             sync-shared.sh, start-hosted.sh
 - Every write is signed by the wallet that owns the thing being changed, with a time window and replay protection.
 - A user is their wallet address. Records are filed under it, and a rule can only use the recipients saved by the wallet that is making it.
 - The worker sends nothing unless it has first recorded that it is about to.
+- Every run sends exactly the amount fixed when the permission was created (the contract refuses any other), so there is no separate per-run limit. A rule that states one that differs from the amount is refused before it reaches the chain.
 - Provider error text never reaches the browser, only the server log.
 
 ## Settings (environment variables)
@@ -110,6 +111,20 @@ A rule can carry one optional price condition on top of its balance condition. T
 - **Verification** after activation compares the on-chain permission with the signed rule, price condition included, before the rule is saved.
 
 The ETH / USD feed address was checked on-chain (description "ETH / USD", 8 decimals, fresh updates) before it was added. Testnet feeds can be quiet or differ from the market, so demo thresholds should sit near the live price. Revisit every value before mainnet.
+
+## Moving to a new contract
+
+The contract address is a setting, not something baked into the code, so a new deployment is a configuration change plus a few
+chores. Rules live on one contract, so existing rules do **not** move: they keep working on the old contract only while the
+worker is pointed at it.
+
+1. Deploy the new contract (see `contracts/README.md`): the owner is a wallet or multisig you control, never the deploying key.
+2. Set `PULSE_CONTRACT_ADDRESS` and `NEXT_PUBLIC_PULSE_CONTRACT_ADDRESS` to the new address (locally and on the host). The
+   second one is baked into the website at build time, so rebuild after changing it.
+3. Add the new address to the ZeroDev gas policy. It only sponsors calls to contracts it lists, so activation fails otherwise.
+4. Deploy the website and worker, then check `/api/health`.
+5. Recreate rules on the new contract. Each USDC approval belongs to one contract, so cancel the old rules and revoke the old
+   approval from their Details pages.
 
 ## Checking your work
 

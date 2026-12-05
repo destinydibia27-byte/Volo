@@ -228,7 +228,7 @@ export default function AutomationDetail() {
                   {ownedBySmart && <span className="ml-2 text-xs text-muted">smart account (gas is sponsored)</span>}
                 </DetailRow>
                 <DetailRow label="Only sends to"><ExplorerLink kind="address" value={permission.recipient} /></DetailRow>
-                <DetailRow label="Max per run">{USDC(permission.maxPerExecution)} USDC</DetailRow>
+                <DetailRow label="Amount per run">{USDC(permission.maxPerExecution)} USDC (fixed)</DetailRow>
                 <DetailRow label="Max per week">{USDC(permission.maxPerWindow)} USDC</DetailRow>
                 <DetailRow label="Used this week">
                   <span className="block">{USDC(permission.spentInWindow)} of {USDC(permission.maxPerWindow)} USDC</span>
