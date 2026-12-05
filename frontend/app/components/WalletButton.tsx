@@ -21,7 +21,15 @@ function explainConnectError(message: string, code?: number): string {
   return message.split("\n")[0];
 }
 
-export function WalletButton() {
+/**
+ * `align` is where the pop-up menus sit under the button: "end" (right edge, for the header) or
+ * "center" (for a button in the middle of a card, so menus never run off a small phone screen).
+ */
+export function WalletButton({ align = "end" }: { align?: "end" | "center" }) {
+  // In the header the menus drop down from the right edge. In a card they open upward and centred, so they
+  // neither run off a small screen nor slide under the phone tab bar.
+  const pop = align === "center" ? "bottom-full left-1/2 mb-2 -translate-x-1/2" : "right-0 top-full mt-2";
+  const motion = align === "center" ? { enter: "anim-fade", leave: "leave-fade" } : {};
   const { address, isConnected, chain } = useAccount();
   const { connect, connectors, isPending, error, reset, variables } = useConnect();
   const { disconnect } = useDisconnect();
@@ -102,7 +110,7 @@ export function WalletButton() {
         {isPending ? "Connecting…" : "Connect wallet"}
       </button>
 
-      <Presence show={picking && wallets.length > 1} role="menu" aria-label="Choose a wallet" className="absolute right-0 top-full z-30 mt-2 w-56 rounded-2xl border border-edge bg-card p-1.5 shadow-card">
+      <Presence show={picking && wallets.length > 1} {...motion} role="menu" aria-label="Choose a wallet" className={`absolute ${pop} z-30 w-56 rounded-2xl border border-edge bg-card p-1.5 shadow-card`}>
           {wallets.map((w) => (
             <button
               key={w.uid}
@@ -116,7 +124,7 @@ export function WalletButton() {
           ))}
       </Presence>
 
-      <Presence show={picking && noWalletHere} role="menu" aria-label="Open in a wallet app" className="absolute right-0 top-full z-30 mt-2 w-64 rounded-2xl border border-edge bg-card p-3 text-left text-xs text-slate-600 shadow-card">
+      <Presence show={picking && noWalletHere} {...motion} role="menu" aria-label="Open in a wallet app" className={`absolute ${pop} z-30 w-64 rounded-2xl border border-edge bg-card p-3 text-left text-xs text-slate-600 shadow-card`}>
           <p className="mb-2">
             {isMobile
               ? "Phone browsers can't use wallet extensions. Open Volo inside your wallet app:"
@@ -137,7 +145,7 @@ export function WalletButton() {
       </Presence>
 
       {isPending && slow && (
-        <div role="status" className="absolute right-0 top-full z-30 mt-2 w-64 rounded-2xl border border-line bg-card p-3 text-left text-xs text-slate-600 shadow-card">
+        <div role="status" className={`absolute ${pop} z-30 w-64 rounded-2xl border border-line bg-card p-3 text-left text-xs text-slate-600 shadow-card`}>
           Waiting for {connecting}.{" "}
           {isMobile
             ? "Check your wallet app for a request, unlock it and approve."
@@ -149,7 +157,7 @@ export function WalletButton() {
       )}
 
       {error && !isPending && (
-        <p role="alert" className="absolute right-0 top-full z-30 mt-2 w-64 rounded-2xl border border-red-300 bg-red-50 p-3 text-left text-xs text-red-800 shadow-card">
+        <p role="alert" className={`absolute ${pop} z-30 w-64 rounded-2xl border border-red-300 bg-red-50 p-3 text-left text-xs text-red-800 shadow-card`}>
           {explainConnectError(error.message, (error as { code?: number }).code)}
         </p>
       )}
