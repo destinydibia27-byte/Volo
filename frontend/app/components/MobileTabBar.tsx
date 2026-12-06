@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { NAV, isActivePath } from "./nav";
 
-const SVG = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", className: "h-[22px] w-[22px]", "aria-hidden": true } as const;
+const SVG = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", className: "h-6 w-6", "aria-hidden": true } as const;
 const ICONS: Record<string, ReactNode> = {
   Automate: (<svg {...SVG}><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z" /><path d="m19 16 .7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7L19 16Z" /></svg>),
   Dashboard: (<svg {...SVG}><rect x="3" y="3" width="7.5" height="9" rx="2" /><rect x="13.5" y="3" width="7.5" height="5.5" rx="2" /><rect x="13.5" y="11.5" width="7.5" height="9.5" rx="2" /><rect x="3" y="15.5" width="7.5" height="5.5" rx="2" /></svg>),
@@ -65,18 +65,18 @@ export function MobileTabBar({ contractUrl }: { contractUrl?: string | null }) {
 
   return (
     <div
-      className={`fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 border-t border-edge bg-surface px-4 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] pt-3 transition-[transform,opacity,visibility] duration-300 md:hidden ${
+      className={`fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 bg-surface px-4 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] pt-3 shadow-up transition-[transform,opacity,visibility] duration-300 md:hidden ${
         hidden ? "invisible translate-y-6 opacity-0" : ""
       }`}
     >
       <nav
         ref={barRef}
         aria-label="Main"
-        className="relative flex w-full max-w-xs items-center gap-1 rounded-full border border-edge bg-card p-1.5 shadow-card"
+        className="relative flex w-full max-w-sm items-center gap-1 rounded-full border border-edge bg-card p-2 shadow-float"
       >
         <span
           aria-hidden="true"
-          className={`nav-pill pointer-events-none absolute bottom-1.5 left-0 top-1.5 rounded-full bg-brand-soft ${pill?.animate ? "is-animated" : ""}`}
+          className={`nav-pill pointer-events-none absolute bottom-2 left-0 top-2 rounded-full bg-gradient-to-b from-brand to-brand-dark shadow-card ${pill?.animate ? "is-animated" : ""}`}
           style={pill ? { width: pill.w, transform: `translateX(${pill.x}px)` } : { width: 0, opacity: 0 }}
         />
         {NAV.map((n) => {
@@ -88,8 +88,8 @@ export function MobileTabBar({ contractUrl }: { contractUrl?: string | null }) {
               aria-label={n.label}
               title={n.label}
               aria-current={active ? "page" : undefined}
-              className={`relative z-10 flex h-11 flex-1 items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric motion-safe:active:scale-90 ${
-                active ? `text-brand-ink ${pill ? "" : "bg-brand-soft"}` : "text-slate-600"
+              className={`relative z-10 flex h-14 flex-1 items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric motion-safe:active:scale-90 ${
+                active ? `text-white ${pill ? "" : "bg-brand"}` : "text-navy/70"
               }`}
             >
               {ICONS[n.label]}
