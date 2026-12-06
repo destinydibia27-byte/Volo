@@ -67,6 +67,9 @@ html[data-theme="dark"] {
 
 @layer components {
   .shadow-float { box-shadow: var(--shadow-float); }
+  /* Phone tab bar: the selected icon lights up (brighter, bolder, soft glow) instead of sitting on a coloured block. */
+  .tab svg { transition: stroke-width 0.25s var(--ease), filter 0.3s var(--ease); }
+  .tab-lit svg { stroke-width: 2.3; filter: drop-shadow(0 0 6px rgb(var(--c-link) / 0.45)); }
   .card {
     @apply rounded-3xl border border-edge bg-card p-5 shadow-card sm:p-6;
   }

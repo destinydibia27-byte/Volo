@@ -74,10 +74,11 @@ export function MobileTabBar({ contractUrl }: { contractUrl?: string | null }) {
         aria-label="Main"
         className="relative flex w-full max-w-sm items-center gap-1 rounded-full border border-edge bg-card p-2 shadow-float"
       >
+        {/* A small dot glides above the selected icon. The icon itself lights up (see .tab-lit). */}
         <span
           aria-hidden="true"
-          className={`nav-pill pointer-events-none absolute bottom-2 left-0 top-2 rounded-full bg-gradient-to-b from-brand to-brand-dark shadow-card ${pill?.animate ? "is-animated" : ""}`}
-          style={pill ? { width: pill.w, transform: `translateX(${pill.x}px)` } : { width: 0, opacity: 0 }}
+          className={`nav-pill pointer-events-none absolute left-0 top-[11px] h-1.5 w-1.5 rounded-full bg-link ${pill?.animate ? "is-animated" : ""}`}
+          style={pill ? { transform: `translateX(${pill.x + pill.w / 2 - 3}px)` } : { opacity: 0 }}
         />
         {NAV.map((n) => {
           const active = isActivePath(pathname, n.href);
@@ -88,8 +89,8 @@ export function MobileTabBar({ contractUrl }: { contractUrl?: string | null }) {
               aria-label={n.label}
               title={n.label}
               aria-current={active ? "page" : undefined}
-              className={`relative z-10 flex h-14 flex-1 items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric motion-safe:active:scale-90 ${
-                active ? `text-white ${pill ? "" : "bg-brand"}` : "text-navy/70"
+              className={`tab relative z-10 flex h-14 flex-1 items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric motion-safe:active:scale-90 ${
+                active ? "tab-lit text-link" : "text-navy/60"
               }`}
             >
               {ICONS[n.label]}
