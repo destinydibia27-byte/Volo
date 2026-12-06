@@ -1,99 +1,53 @@
-# Volo
+# Conduit Waitlist
 
-**Tell it what you want in plain English. A smart contract makes sure it only ever does that.**
+Live landing page + email capture for the Conduit waitlist.
 
-Volo is an intent layer for onchain automation on Arbitrum. You describe an action, such as *"Every Friday, send $10 to my savings wallet when my balance is above $100."* Volo turns that sentence into a small, fixed rule, shows you exactly what it understood, and only after you approve it in your wallet does a smart contract hold the permission. A worker then runs it on schedule, inside limits the contract enforces on every single run.
+**Live:** https://conduitwaitlist.vercel.app
 
-> **Unaudited testnet prototype.** Arbitrum Sepolia, test tokens only. Do not use funds you cannot afford to lose.
+## What's in here
 
-**Live demo:** https://volo-onarb.onrender.com (needs a wallet on Arbitrum Sepolia with a little test ETH and test USDC)
+- `app/page.tsx` — landing page + email capture form (Anton headline font, JetBrains Mono body/labels)
+- `app/layout.tsx`, `app/globals.css` — required App Router root layout + Tailwind
+- `app/api/waitlist/route.ts` — API route that writes signups to Postgres
+- `public/conduit-icon.png` — logo mark, cropped and keyed to transparent
+- `schema.sql` — run once against the database to create the `waitlist` table
+- `package.json`, `tsconfig.json`, `next.config.js`, `tailwind.config.js`, `postcss.config.js` — full project config
 
-<p align="center">
-  <img src="docs/screenshots/chat-light.png" alt="Volo chat: a sentence turned into a rule, with Review and approve" width="780">
-</p>
+## Stack
 
-<p align="center">
-  <img src="docs/screenshots/chat-dark-mobile.png" alt="Volo on a phone in dark mode" width="260">
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/welcome-dark.png" alt="The Welcome page with a live getting-started checklist" width="500">
-</p>
+- **Frontend/hosting:** Next.js, deployed on Vercel
+- **Database:** Supabase (Postgres), connected via the pooled connection string (port `6543`, transaction mode) — required since Vercel functions are serverless and a direct connection can exhaust the connection limit fast
+- **Free tier:** no built-in scheduled backups on this plan, so backups are handled manually (see below)
 
-## Why it is safe to let an AI near money
+## Local dev / testing
 
-The AI never has spending power. It only fills in a form, and three layers each distrust the one before:
+\`\`\`
+npm install
+npm run dev
+\`\`\`
+Visit `http://localhost:3000`. Requires `DATABASE_URL_WRITE` set in a `.env.local` file (same pooled Supabase connection string used in production) for the form to actually write to the DB locally.
 
-1. **The AI reader** turns your sentence into JSON. Its answer is treated as untrusted. It never sees wallets, keys or addresses.
-2. **The app checks that answer against your own words.** The amount, the balance condition, the weekday and the recipient must really be in what you wrote, and the amount and balance must not be swapped. Anything else is refused. A recipient is only ever a *name* ("savings"); the address behind it is one you saved yourself.
-3. **The contract enforces the limits on every run,** no matter who calls it: the locked recipient, a cap per run and per week, an expiry date, the weekday, once per day, and your balance condition. A buggy or compromised worker cannot send to a new address or exceed your caps.
+## Deploying changes
 
-## What you can do
+Push to `main` — Vercel is connected to this repo and auto-redeploys on push.
 
-- **Chat to build a rule.** Numbers are understood however you write them (`$1k`, "ten", "a hundred"), and if something is missing Volo asks, then finishes the rule from your short answer.
-- **Review before anything happens.** You see the exact amounts, caps, schedule, recipient and expiry first. Afterwards, each automation's page shows what the contract enforces, read live from the chain.
-- **Your own recipients.** Each wallet saves its own named recipients in Settings, with a signature. Nobody else can add or change yours.
-- **Manage from the Dashboard.** Pause, resume, cancel, renew or revoke the USDC approval, and see every run with a link to its transaction.
-- **Many users.** Your wallet is your account. Every change is signed by the wallet that owns it.
-- **Light and dark.** Follows your device, with a switch in the header.
+\`\`\`
+git add .
+git commit -m "your message"
+git push
+\`\`\`
 
-## How it fits together
+## Backups
 
-```
-sentence ─► AI reader ─► checked rule ─► you review ─► wallet approves ─► contract holds permission
-                                                                                  │
-                                       worker wakes on schedule ─► contract.execute() re-checks every rule
-```
+Supabase's free tier doesn't include automatic project backups, so the `waitlist` table is backed up manually via `pg_dump` and stored in Google Drive (`Conduit / Backups`).
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the step-by-step flow, a map of every file, and every setting.
+\`\`\`
+/usr/lib/postgresql/17/bin/pg_dump "postgresql://postgres.[project-ref]:[password]@aws-0-eu-west-2.pooler.supabase.com:6543/postgres" -t waitlist -f waitlist_backup_$(date +%Y%m%d).sql
+\`\`\`
 
-## Deployed contract (Arbitrum Sepolia, chain 421614)
+Re-run this and re-upload (replacing the existing file) whenever a fresh snapshot is needed. `waitlist_backup_*.sql` is git-ignored — never commit these, they contain real user emails.
 
-| | |
-|---|---|
-| Volo contract | [`0xc41Ae97Be00287851B0777BCAAbb7Ef07924fF21`](https://sepolia.arbiscan.io/address/0xc41Ae97Be00287851B0777BCAAbb7Ef07924fF21) |
-| Test USDC (Circle) | [`0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d`](https://sepolia.arbiscan.io/address/0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d) |
-
-## Built with
-
-Solidity 0.8.24, OpenZeppelin 5 and Foundry for the contract · TypeScript, Next.js 14, Tailwind, wagmi and viem for the app · Groq (`openai/gpt-oss-120b`) for the AI reader, with an offline fallback · Supabase (Postgres) for storage · Docker on Render for hosting.
-
-## Run it yourself
-
-Needs Node 22. Copy `.env.example` to `.env` and fill it in (every setting is explained in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
-
-```bash
-cd backend  && npm install
-cd frontend && npm install
-cd frontend && npm run build && npm run start    # the website, http://localhost:3000
-cd backend  && npm run worker                    # the scheduler (a second terminal)
-cd backend  && npm run check                     # checks your settings without sending anything
-```
-
-Always start the website with `npm run build` and `npm run start`; they load the root `.env`. A plain `next start` does not.
-
-Without a Groq key, Volo uses a basic offline reader that is fine for the examples but can misread wording like "below". Add `GROQ_API_KEY` for the real thing.
-
-## Host it
-
-The `Dockerfile` runs the website and the worker in one container (`scripts/start-hosted.sh`), so it works on any Docker host. On a host with no persistent disk, such as a free Render web service, use Supabase for storage: create a project, run `supabase/schema.sql` in its SQL editor, and set `SUPABASE_URL` and `SUPABASE_SECRET_KEY`. `GET /api/health` reports whether storage, the executor wallet and the AI reader are healthy.
-
-## Tests
-
-```bash
-cd contracts && forge test           # the contract (91 Foundry tests)
-cd backend  && npm test              # all app logic: parser, grounding checks, storage, auth, scheduler
-bash scripts/sync-shared.sh --check  # shared files are in sync
-cd frontend && npm run build         # types, lint, pages
-```
-
-## Known limits
-
-- The contract is unaudited, and Volo runs on a test network only.
-- One shared executor wallet sends every user's runs and pays their gas, and one worker process schedules them. If the worker is down, runs do not happen. Production would use a decentralised keeper network.
-- Anyone who knows a wallet address can read its saved recipients. Wallet sign-in sessions are needed before real money.
-- Each run uses part of the USDC approval up. A new approval covers up to 12 weekly runs (fewer if the rule expires sooner); after that it must be renewed from the Details page, or the next run fails.
-- Schedules are in UTC, because the contract has no time zones.
-- Price rules: besides the balance condition, a rule can add an ETH price condition, for example "Every Friday, send $10 to my savings wallet when my balance is above $50 and ETH is above $1,700." The balance condition is still required. Only the ETH / USD feed is supported for now. The contract reads the live Chainlink price on every run and refuses a price older than 1 hour. The offline reader does not understand price conditions.
-
-## Roadmap
-
-more price feeds beyond ETH / USD (a rule can already add an ETH price condition, see below) · an event index with The Graph · wallet login with Privy · a keeper network in place of the single worker · an audit, then mainnet.
+## Notes
+- The Postgres pool is capped at `max: 1` connection in `route.ts` — intentional for serverless, since an unbounded pool multiplied across concurrent function invocations can exhaust the DB's connection limit fast on free tiers.
+- Duplicate email submissions are silently ignored (`on conflict do nothing`), so resubmits don't error.
+- To check signups: `select email, created_at from waitlist order by created_at desc;`
