@@ -65,14 +65,14 @@ export function MobileTabBar({ contractUrl }: { contractUrl?: string | null }) {
 
   return (
     <div
-      className={`pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 bg-gradient-to-t from-surface from-55% to-transparent px-4 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] pt-6 transition-[transform,opacity,visibility] duration-300 md:hidden ${
+      className={`fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 border-t border-edge bg-surface px-4 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] pt-3 transition-[transform,opacity,visibility] duration-300 md:hidden ${
         hidden ? "invisible translate-y-6 opacity-0" : ""
       }`}
     >
       <nav
         ref={barRef}
         aria-label="Main"
-        className={`relative flex w-full max-w-xs items-center gap-1 rounded-full border border-edge bg-card/90 p-1.5 shadow-card backdrop-blur ${hidden ? "pointer-events-none" : "pointer-events-auto"}`}
+        className="relative flex w-full max-w-xs items-center gap-1 rounded-full border border-edge bg-card p-1.5 shadow-card"
       >
         <span
           aria-hidden="true"
@@ -98,8 +98,8 @@ export function MobileTabBar({ contractUrl }: { contractUrl?: string | null }) {
         })}
       </nav>
 
-      {/* The two footer links sit right under the bar, so they stay in view without crowding the page. */}
-      <p className={`text-xs ${hidden ? "pointer-events-none" : "pointer-events-auto"}`}>
+      {/* The two footer links sit right under the bar. The whole strip is solid, so scrolling content stops above it. */}
+      <p className="text-xs">
         <Link className="font-medium text-link hover:underline" href="/welcome">How Volo works</Link>
         {contractUrl && (
           <>
