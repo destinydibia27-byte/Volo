@@ -32,7 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <SiteHeader />
           <IntroSlides />
           <MobileTabBar contractUrl={contract ? contractEventsUrl(contract) : null} />
-          <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-10 max-md:pb-36">{children}</div>
+          <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-10 max-md:pb-[calc(9.5rem+env(safe-area-inset-bottom,0px))]">{children}</div>
           <footer className="mx-auto hidden max-w-2xl space-y-1 px-4 pb-10 text-center text-xs text-slate-600 sm:px-6 md:block">
             <p>
               <Link className="font-medium text-link hover:underline" href="/welcome">How Volo works</Link>

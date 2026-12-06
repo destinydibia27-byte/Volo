@@ -173,7 +173,7 @@ export function IntroSlides() {
             </>
           ) : (
             <>
-              <WalletButton />
+              <WalletButton align="center" />
               <button className="btn-ghost text-sm" onClick={close}>
                 Look around first
               </button>
