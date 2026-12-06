@@ -65,7 +65,7 @@ export function MobileTabBar({ contractUrl }: { contractUrl?: string | null }) {
 
   return (
     <div
-      className={`fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 bg-surface px-4 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] pt-3 shadow-up transition-[transform,opacity,visibility] duration-300 md:hidden ${
+      className={`fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 bg-surface px-4 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] pt-3 transition-[transform,opacity,visibility] duration-300 md:hidden ${
         hidden ? "invisible translate-y-6 opacity-0" : ""
       }`}
     >
