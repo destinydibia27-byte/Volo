@@ -48,6 +48,7 @@ export default function Home() {
   const [restored, setRestored] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
 
   // Restore the conversation (so coming back from the Review page does not lose it), and honour
   // "Create a changed copy", which leaves a rule here as plain text to edit.
@@ -78,10 +79,16 @@ export default function Home() {
   }, []);
   useEffect(resize, [text, resize]);
 
-  useEffect(() => {
+  // Scroll so the newest message sits just above the message box. The box floats above the phone tab bar,
+  // so leave room for both.
+  const scrollToEnd = useCallback(() => {
+    const end = endRef.current, form = formRef.current;
+    if (!end || !form) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    endRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest" });
-  }, [msgs, thinking]);
+    end.style.scrollMarginBottom = `${form.offsetHeight + (parseFloat(getComputedStyle(form).bottom) || 0) + 12}px`;
+    end.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest" });
+  }, []);
+  useEffect(() => { scrollToEnd(); }, [msgs, thinking, scrollToEnd]);
 
   const started = msgs.some((m) => m.role === "user");
   // When Volo's last message is a question, a short answer finishes the original sentence.
@@ -224,7 +231,8 @@ export default function Home() {
       </div>
 
       <form
-        className="sticky bottom-0 -mx-4 bg-surface/90 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur"
+        ref={formRef}
+        className="sticky bottom-[var(--tabbar-offset,calc(103px+env(safe-area-inset-bottom,0px)))] -mx-4 bg-surface/90 px-4 pb-3 pt-3 backdrop-blur transition-[bottom] duration-300 md:bottom-0 md:pb-[max(1rem,env(safe-area-inset-bottom))]"
         onSubmit={(e) => { e.preventDefault(); send(); }}
         noValidate
       >
@@ -239,6 +247,12 @@ export default function Home() {
               maxLength={MAX_LEN}
               value={text}
               onChange={(e) => { setText(e.target.value); if (hint) setHint(null); }}
+              onBlur={() => {
+                // When the keyboard closes the tab bar slides back and the box moves up. If you were reading the
+                // latest messages, scroll again so the newest one is not left under the box.
+                const end = endRef.current;
+                if (end && end.getBoundingClientRect().top <= window.innerHeight) window.setTimeout(scrollToEnd, 380);
+              }}
               onKeyDown={(e) => {
                 // Enter sends; Shift+Enter adds a line. Never send mid-composition (IME keyboards).
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }

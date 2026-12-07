@@ -60,6 +60,9 @@ html[data-theme="dark"] {
   body { @apply bg-surface text-navy antialiased; }
   /* Talise-style headings: tighter tracking reads cleaner at large sizes. */
   h1, h2, h3 { letter-spacing: -0.02em; }
+  /* Touch polish: no grey flash when tapping, no double-tap delay, and no automatic text enlarging when a phone rotates. */
+  html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  a, button, summary, label, input, textarea, select, [role="button"], [role="menuitem"] { touch-action: manipulation; }
   ::selection { background: rgba(16, 225, 255, 0.35); }
   /* Focus-ring gap matches the surface behind it instead of a fixed white. */
   *, ::before, ::after { --tw-ring-offset-color: rgb(var(--c-card)); }
@@ -67,9 +70,6 @@ html[data-theme="dark"] {
 
 @layer components {
   .shadow-float { box-shadow: var(--shadow-float); }
-  /* Phone tab bar: the selected icon lights up (brighter, bolder, soft glow) instead of sitting on a coloured block. */
-  .tab svg { transition: stroke-width 0.25s var(--ease), filter 0.3s var(--ease); }
-  .tab-lit svg { stroke-width: 2.3; filter: drop-shadow(0 0 6px rgb(var(--c-link) / 0.45)); }
   .card {
     @apply rounded-3xl border border-edge bg-card p-5 shadow-card sm:p-6;
   }
