@@ -36,8 +36,29 @@ export interface ExecutionEntry {
 /** Newest results kept per automation. The JSON store is not an archive; the chain is. */
 export const HISTORY_LIMIT = 50;
 
+/**
+ * The contract every record made before records carried one belongs to: the first testnet deployment.
+ * A record's on-chain id only means something on ITS contract, so after moving to a new contract the old
+ * records must not be listed, executed or checked against the new one (ids restart at 0 there).
+ */
+export const LEGACY_CONTRACT = "0xc41Ae97Be00287851B0777BCAAbb7Ef07924fF21";
+
+/** The contract this deployment talks to (lower-cased), or undefined when none is configured (tests, mock mode). */
+export function currentContract(): string | undefined {
+  const a = (process.env.PULSE_CONTRACT_ADDRESS ?? "").trim().toLowerCase();
+  return a || undefined;
+}
+
+/** True when the record belongs to the contract in use. With no contract configured nothing is filtered. */
+export function belongsToCurrentContract(r: { contract?: string }, current: string | undefined = currentContract()): boolean {
+  if (!current) return true;
+  return (r.contract ?? LEGACY_CONTRACT).toLowerCase() === current;
+}
+
 export interface AutomationRecord {
   id: string;
+  /** Which contract onchainId lives on. Absent on records from before this field existed (see LEGACY_CONTRACT). */
+  contract?: `0x${string}`;
   onchainId: string;
   userId: string;
   label: string;
@@ -262,22 +283,26 @@ export const removeRecipient = async (userId: string, label: string): Promise<vo
   });
 };
 
+// The three readers below only return records that belong to the contract in use, so rules left over from
+// an earlier contract can never be shown, executed or "synced" against a different contract's permissions.
 export const getAutomationById = async (id: string): Promise<AutomationRecord | undefined> => {
-  if (supabaseConfig()) {
-    return (await rest("GET", `?select=id,version,data&id=eq.${enc(id)}`))[0]?.data;
-  }
-  return locked(async () => (await readAll()).find((a) => a.id === id));
+  const found = supabaseConfig()
+    ? (await rest("GET", `?select=id,version,data&id=eq.${enc(id)}`))[0]?.data
+    : await locked(async () => (await readAll()).find((a) => a.id === id));
+  return found && belongsToCurrentContract(found) ? found : undefined;
 };
 
-export const listActiveAutomations = () =>
-  supabaseConfig()
-    ? sbList("status=eq.active")
-    : locked(async () => (await readAll()).filter((a) => a.status === "active"));
+export const listActiveAutomations = async () =>
+  (supabaseConfig()
+    ? await sbList("status=eq.active")
+    : await locked(async () => (await readAll()).filter((a) => a.status === "active"))
+  ).filter((a) => belongsToCurrentContract(a));
 
-export const listAutomationsForUser = (userId: string) =>
-  supabaseConfig()
-    ? sbList(`user_id=eq.${enc(userId)}`)
-    : locked(async () => (await readAll()).filter((a) => a.userId === userId));
+export const listAutomationsForUser = async (userId: string) =>
+  (supabaseConfig()
+    ? await sbList(`user_id=eq.${enc(userId)}`)
+    : await locked(async () => (await readAll()).filter((a) => a.userId === userId))
+  ).filter((a) => belongsToCurrentContract(a));
 
 export const saveAutomation = (record: AutomationRecord): Promise<void> =>
   supabaseConfig() ? sbSave(record) : locked(async () => {
