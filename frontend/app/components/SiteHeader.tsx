@@ -1,15 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { NAV, isActivePath } from "./nav";
+import { useNavActive } from "./useNavActive";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { WalletButton } from "./WalletButton";
 
 export function SiteHeader() {
-  const pathname = usePathname();
+  const { current, go } = useNavActive();
   const navRef = useRef<HTMLElement>(null);
   // Where the sliding highlight sits. It only animates after its first placement, so it never slides in from the corner.
   const [pill, setPill] = useState<{ x: number; w: number; animate: boolean } | null>(null);
@@ -18,7 +18,7 @@ export function SiteHeader() {
     if (!el || el.offsetWidth === 0) { setPill(null); return; }
     setPill((prev) => ({ x: el.offsetLeft, w: el.offsetWidth, animate: prev !== null }));
   }, []);
-  const isActive = (href: string) => isActivePath(pathname, href);
+  const isActive = (href: string) => isActivePath(current, href);
 
   useEffect(() => {
     measure();
@@ -27,7 +27,7 @@ export function SiteHeader() {
     if (nav && ro) ro.observe(nav);
     document.fonts?.ready.then(measure);
     return () => ro?.disconnect();
-  }, [measure, pathname]);
+  }, [measure, current]);
 
   return (
     <header className="sticky top-0 z-40 bg-surface/80 backdrop-blur">
@@ -53,6 +53,7 @@ export function SiteHeader() {
               key={n.href}
               href={n.href}
               aria-current={isActive(n.href) ? "page" : undefined}
+              onClick={(e) => go(n.href, e)}
               className={`relative z-10 rounded-full px-3 py-1.5 text-sm font-semibold lg:px-4 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric ${
                 isActive(n.href) ? `text-brand-ink ${pill ? "" : "bg-brand-soft"}` : "text-slate-600 hover:bg-surface hover:text-navy"
               }`}

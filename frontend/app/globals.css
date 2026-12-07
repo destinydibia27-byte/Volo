@@ -60,6 +60,9 @@ html[data-theme="dark"] {
   body { @apply bg-surface text-navy antialiased; }
   /* Talise-style headings: tighter tracking reads cleaner at large sizes. */
   h1, h2, h3 { letter-spacing: -0.02em; }
+  /* Touch polish: no grey flash when tapping, no double-tap delay, and no automatic text enlarging when a phone rotates. */
+  html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  a, button, summary, label, input, textarea, select, [role="button"], [role="menuitem"] { touch-action: manipulation; }
   ::selection { background: rgba(16, 225, 255, 0.35); }
   /* Focus-ring gap matches the surface behind it instead of a fixed white. */
   *, ::before, ::after { --tw-ring-offset-color: rgb(var(--c-card)); }
