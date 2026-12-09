@@ -58,7 +58,7 @@ html[data-theme="dark"] {
 @layer base {
   /* Room the phone tab bar takes at the bottom, and the padding under the chat message box. The bar measures its real
      height and overrides these; until then (and with no bar, on desktop) these sensible defaults hold. */
-  :root { --tabbar-offset: calc(103px + env(safe-area-inset-bottom, 0px)); --composer-pb: 0px; }
+  :root { --tabbar-offset: calc(110px + env(safe-area-inset-bottom, 0px)); --composer-pb: 0px; }
   html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
   body { @apply bg-surface text-navy antialiased; }
   /* Talise-style headings: tighter tracking reads cleaner at large sizes. */
