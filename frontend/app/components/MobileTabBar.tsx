@@ -5,6 +5,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { NAV, isActivePath } from "./nav";
 import { useNavActive } from "./useNavActive";
 
+// Space between the chat message box and the top edge of the tab bar, in pixels.
+const COMPOSER_GAP = 8;
+
 const SVG = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", className: "h-7 w-7", "aria-hidden": true } as const;
 const ICONS: Record<string, ReactNode> = {
   Automate: (<svg {...SVG}><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z" /><path d="m19 16 .7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7L19 16Z" /></svg>),
@@ -69,10 +72,19 @@ export function MobileTabBar({ contractUrl }: { contractUrl?: string | null }) {
     const box = boxRef.current, root = document.documentElement;
     if (!box) return;
     const apply = () => {
-      if (hidden) { root.style.setProperty("--tabbar-offset", "0px"); return; }
-      if (box.offsetHeight === 0) { root.style.removeProperty("--tabbar-offset"); return; }   // desktop: no bar
+      if (hidden) {                                    // keyboard up: box at the bottom edge, with a little air under it
+        root.style.setProperty("--tabbar-offset", "0px");
+        root.style.setProperty("--composer-pb", "0.75rem");
+        return;
+      }
+      if (box.offsetHeight === 0) {                    // desktop: no bar
+        root.style.removeProperty("--tabbar-offset");
+        root.style.removeProperty("--composer-pb");
+        return;
+      }
+      root.style.setProperty("--composer-pb", "0px");
       const top = parseFloat(getComputedStyle(box).paddingTop) || 0;
-      root.style.setProperty("--tabbar-offset", `${box.offsetHeight - top + 1}px`);
+      root.style.setProperty("--tabbar-offset", `${box.offsetHeight - top + COMPOSER_GAP}px`);
     };
     apply();
     const ro = new ResizeObserver(apply);

@@ -9,3 +9,5 @@ contracts/lib/
 backend/data/
 *.log
 data/
+*.tsbuildinfo
+*.tsbuildinfo

@@ -153,7 +153,7 @@ export default function Home() {
   const canSend = text.trim().length > 0 && !thinking;
 
   return (
-    <main className="mx-auto flex min-h-[calc(100dvh-17rem-env(safe-area-inset-bottom,0px))] w-full max-w-2xl md:min-h-[calc(100dvh-11rem)] flex-col">
+    <main className="mx-auto flex min-h-[calc(100dvh-96px-var(--tabbar-offset))] w-full max-w-2xl flex-col max-md:-mb-6 sm:min-h-[calc(100dvh-104px-var(--tabbar-offset))] md:min-h-[calc(100dvh-11rem)]">
       <div className={`flex-1 pb-6 pt-2 ${started ? "space-y-3" : "flex flex-col items-start gap-3"}`} role="log" aria-live="polite" aria-label="Conversation with Volo">
         {started && (
           <div className="flex justify-end">
@@ -232,7 +232,7 @@ export default function Home() {
 
       <form
         ref={formRef}
-        className="sticky bottom-[var(--tabbar-offset,calc(103px+env(safe-area-inset-bottom,0px)))] -mx-4 bg-surface/90 px-4 pb-3 pt-3 backdrop-blur transition-[bottom] duration-300 md:bottom-0 md:pb-[max(1rem,env(safe-area-inset-bottom))]"
+        className="sticky bottom-[var(--tabbar-offset)] -mx-4 bg-surface/90 px-4 pb-[var(--composer-pb)] pt-3 backdrop-blur transition-[bottom,padding] duration-300 md:bottom-0 md:pb-[max(1rem,env(safe-area-inset-bottom))]"
         onSubmit={(e) => { e.preventDefault(); send(); }}
         noValidate
       >
