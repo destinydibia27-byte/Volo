@@ -69,8 +69,17 @@ export function MobileTabBar({ contractUrl }: { contractUrl?: string | null }) {
     const box = boxRef.current, root = document.documentElement;
     if (!box) return;
     const apply = () => {
-      if (hidden) { root.style.setProperty("--tabbar-offset", "0px"); return; }
-      if (box.offsetHeight === 0) { root.style.removeProperty("--tabbar-offset"); return; }   // desktop: no bar
+      if (hidden) {                                    // keyboard up: box at the bottom edge, with a little air under it
+        root.style.setProperty("--tabbar-offset", "0px");
+        root.style.setProperty("--composer-pb", "0.75rem");
+        return;
+      }
+      if (box.offsetHeight === 0) {                    // desktop: no bar
+        root.style.removeProperty("--tabbar-offset");
+        root.style.removeProperty("--composer-pb");
+        return;
+      }
+      root.style.setProperty("--composer-pb", "0px");
       const top = parseFloat(getComputedStyle(box).paddingTop) || 0;
       root.style.setProperty("--tabbar-offset", `${box.offsetHeight - top + 1}px`);
     };
