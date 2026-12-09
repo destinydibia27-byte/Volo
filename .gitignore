@@ -10,3 +10,4 @@ backend/data/
 *.log
 data/
 *.tsbuildinfo
+*.tsbuildinfo
