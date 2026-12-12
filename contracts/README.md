@@ -1,7 +1,7 @@
 # PulseAutomation contract
 
 Minimal, **unaudited** MVP contract. One asset per permission, one action type
-(transfer), a per-execution cap, a fixed-window cap, an expiration, a single
+(transfer), a fixed amount per execution, a fixed-window cap, an expiration, a single
 locked recipient, a weekday, and a balance condition. Every check runs on-chain
 inside `execute()`.
 
@@ -9,7 +9,7 @@ inside `execute()`.
 
 Enforced on-chain, regardless of who calls or what the backend believes:
 - funds only ever go to the recipient fixed at creation
-- per-execution cap and per-window cap
+- the exact amount of every run (fixed at creation) and the per-window cap
 - expiration, pause, and permanent cancel (owner only)
 - **the weekday** ("every Friday"), **once per UTC day**, and **the balance
   condition** ("if balance > 100"), all checked inside `execute()`
@@ -98,7 +98,7 @@ forge install OpenZeppelin/openzeppelin-contracts@v5.0.2 foundry-rs/forge-std --
 ```
 
 `foundry.toml` already has the remappings. The contract targets OpenZeppelin **v5**
-(`Ownable(msg.sender)`, `utils/ReentrancyGuard.sol`).
+(`Ownable2Step` with the owner passed to the constructor, `utils/ReentrancyGuard.sol`).
 
 ## Test
 
@@ -106,10 +106,10 @@ forge install OpenZeppelin/openzeppelin-contracts@v5.0.2 foundry-rs/forge-std --
 forge test -vv
 ```
 
-91 tests (60 in `PulseAutomation.t.sol`, 31 in `PulsePrice.t.sol`): creation validation, every rejection path, weekday enforcement (all
+109 tests (60 in `PulseAutomation.t.sol`, 31 in `PulsePrice.t.sol`, 17 in `PulseOwnership.t.sol`, and a 6-invariant random-sequence suite in `PulseInvariants.t.sol`): creation validation, every rejection path, weekday enforcement (all
 seven days, day boundaries, fuzzed), once-per-day, all five condition operators
 (checked against the off-chain implementation), window reset, UTC-day anchoring and
-boundary behavior, pause/resume/cancel and access control, executor rotation, plus fuzz
+boundary behavior, pause/resume/cancel and access control, executor rotation, two-step ownership and the halt switch, the fixed approved amount, plus fuzz
 tests asserting the caps can never be exceeded and non-executors can never move
 funds. The 31 price tests cover feed validation, all five operators at their boundaries,
 staleness at exactly `maxAge`, every unavailable-feed case (including a feed whose code vanishes
@@ -122,6 +122,12 @@ and can reuse the pre-warp value, so arithmetic derived from it silently uses th
 wrong time. The test file reads time through `_now()` (`vm.getBlockTimestamp()`)
 everywhere. This is a test-harness hazard only: on-chain a transaction has exactly
 one timestamp.
+
+`PulseInvariants.t.sol` plays random sequences of creates, executions (right and wrong caller, day and amount),
+pauses, cancels, executor swaps and time jumps, and checks that these are never true afterwards: a send on the
+wrong day, twice in a UTC day, of a different amount, after expiry, pause or cancel, or by anyone but the executor;
+a window spending more than its cap; any change to a permission's terms; the contract holding funds; or money
+leaving any way other than user to recipient.
 
 ## Local end-to-end (real backend code vs a real contract)
 
@@ -137,9 +143,17 @@ an over-cap amount, and a cancelled permission. It also checks that no rejection
 uses up the day. Requires `npm install` in `../backend`. Uses Anvil's public dev
 keys only.
 
+## Who controls what (this version)
+
+- **Users** create, pause, resume and cancel only their own permissions. The contract never holds funds: USDC moves straight from the user to the recipient, so there is nothing in it to drain.
+- **The executor** (one wallet, the automation worker) can only call `execute`. The contract re-checks the day, once per day, the weekly cap, the locked recipient, the balance and price conditions and the expiry. The **amount is fixed when the permission is created**: the executor must pass exactly that amount, so a leaked executor key can only trigger a payment the user already approved, on the day they chose.
+- **The owner** can do one thing: `setExecutor`. It cannot touch any user's funds or permissions. Ownership is chosen at deployment (it is **not** the deploying key), moves in two steps (`transferOwnership`, then `acceptOwnership` by the new owner), and cannot be renounced.
+- **Halting everything:** the owner sets the executor to `address(0)`. Nobody can call from that address, so every execution stops until the owner sets a real executor again. There is no separate pause switch on purpose, to keep the contract small.
+
 ## Deploy to Arbitrum Sepolia
 
 ```bash
+export OWNER_ADDRESS=0x...           # a Safe (multisig) or hardware wallet YOU control. Not the deployer.
 export EXECUTOR_ADDRESS=0x...        # address of the wallet whose key you'll use as EXECUTOR_PRIVATE_KEY
 forge script script/Deploy.s.sol:Deploy \
   --rpc-url $ARBITRUM_SEPOLIA_RPC_URL \
@@ -147,11 +161,30 @@ forge script script/Deploy.s.sol:Deploy \
   --broadcast
 ```
 
-The deployer becomes the contract `owner` (can rotate the executor). The
-executor wallet needs a little Sepolia ETH for gas. Put the printed address in
-`.env` as both `PULSE_CONTRACT_ADDRESS` and `NEXT_PUBLIC_PULSE_CONTRACT_ADDRESS`.
+The deploying key only pays for the deployment and holds no power afterwards, so a throwaway key is fine
+(and losing it costs nothing). The executor wallet needs a little Sepolia ETH for gas. Put the printed
+address in `.env` as both `PULSE_CONTRACT_ADDRESS` and `NEXT_PUBLIC_PULSE_CONTRACT_ADDRESS`, then add it
+to the ZeroDev gas policy (it only sponsors calls to contracts it lists).
 
-Use a throwaway deployer key for testnet. Never reuse a key that holds real funds.
+**Never paste a private key into a chat or a document.** Keep owner keys in a hardware wallet or Safe, and the
+executor key only in your host's secret store.
+
+### Rotating or halting the executor
+
+Run these from the owner (for a Safe, create the same call in the Safe app and have the signers approve it):
+
+```bash
+# replace the executor
+cast send $PULSE_CONTRACT_ADDRESS "setExecutor(address)" 0xNEW_EXECUTOR --rpc-url $ARBITRUM_SEPOLIA_RPC_URL ...
+# emergency stop: nobody can execute until a real executor is set again
+cast send $PULSE_CONTRACT_ADDRESS "setExecutor(address)" 0x0000000000000000000000000000000000000000 --rpc-url $ARBITRUM_SEPOLIA_RPC_URL ...
+```
+
+Rehearse both once on testnet before trusting them. The owner can then be handed over in two steps with
+`transferOwnership(newOwner)`, then `acceptOwnership()` sent by the new owner.
+
+> The contract currently deployed for the live testnet app is the previous version (its owner key is lost, so its
+> executor can never be changed). This source is the replacement; moving the app to it is a separate step.
 
 ## USDC address
 

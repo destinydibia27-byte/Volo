@@ -324,7 +324,7 @@ export default function Review() {
                 {intent.recipientId}
                 {recipientAddr && <> · <ExplorerLink kind="address" value={recipientAddr} /></>}
               </DetailRow>
-              <DetailRow label="Max per run">${intent.maxPerExecution}</DetailRow>
+              <DetailRow label="Amount per run">${intent.action.amount} (the same every run)</DetailRow>
               <DetailRow label="Max per week">${intent.maxPerWindow}</DetailRow>
               <DetailRow label="Expires">{new Date(intent.expiresAt).toLocaleDateString()}</DetailRow>
             </dl>
@@ -472,7 +472,7 @@ export default function Review() {
               <DetailRow label="Wallet it can use">{ownerAddr ? <span className="font-mono text-[13px]">{shortAddr(ownerAddr)}{useSmart ? " (smart account)" : ""}</span> : useSmart && smart.loading ? "Preparing smart account…" : "Connect a wallet"}</DetailRow>
               <DetailRow label="What it can do">Send {intent.action.asset} only. No other transaction type.</DetailRow>
               <DetailRow label="Only sends to">{recipientAddr ? <ExplorerLink kind="address" value={recipientAddr} /> : `${intent.recipientId} (shown after the check)`}</DetailRow>
-              <DetailRow label="Spending limits">${intent.maxPerExecution} per run, ${intent.maxPerWindow} per week</DetailRow>
+              <DetailRow label="Spending limits">exactly ${intent.action.amount} per run, ${intent.maxPerWindow} per week at most</DetailRow>
               <DetailRow label="Only runs when">{cap(intent.trigger.day)} (UTC), and USDC {intent.condition.operator} ${intent.condition.balance}{intent.priceCondition ? ` and ${intent.priceCondition.asset} price ${intent.priceCondition.operator} $${intent.priceCondition.price}` : ""}</DetailRow>
               <DetailRow label="Expires">{new Date(intent.expiresAt).toLocaleDateString()}</DetailRow>
               <DetailRow label="How to stop it">Pause (reversible) or cancel (permanent) from the dashboard, and revoke the USDC approval.</DetailRow>
@@ -485,7 +485,7 @@ export default function Review() {
           <section className="card" aria-labelledby="limits">
             <h2 id="limits" className="text-base font-semibold text-navy">What this does not protect</h2>
             <ul className="mt-2 list-disc space-y-2 pl-4 text-sm text-slate-700">
-              <li>The contract caps each run but does not fix the exact amount. The worker chooses an amount up to the per-run limit.</li>
+              <li>The contract fixes the exact amount and the recipient of every run, but the worker still chooses the moment a run starts, at any time on the day you set.</li>
               <li>Your USDC approval is used up as runs send. A new approval covers up to {APPROVAL_WEEKS} weekly runs. When it runs out, runs fail until you approve again.</li>
               <li>Nothing guarantees a run happens. The worker is a single process; if it is down, nothing is sent.</li>
               <li>Volo is an unaudited testnet prototype. Do not use funds you cannot afford to lose.</li>

@@ -155,6 +155,8 @@ export async function POST(req: NextRequest) {
 
   const record: AutomationRecord = {
     id,
+    // Which contract this on-chain id lives on (absent only in offline/demo mode, where no chain is configured).
+    ...(process.env.PULSE_CONTRACT_ADDRESS ? { contract: getAddress(process.env.PULSE_CONTRACT_ADDRESS) } : {}),
     onchainId,
     userId,
     label: `${formatUsdc(policy.amount)} USDC to ${intent.recipientId}`,

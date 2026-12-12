@@ -29,7 +29,7 @@ expect(){ [ "$2" = "$3" ] && ok "$1 ($2)" || bad "$1 (got '$2', wanted '$3')"; }
 anvil --chain-id 421614 --silent & ANVIL_PID=$!
 for i in $(seq 1 20); do cast chain-id --rpc-url $RPC >/dev/null 2>&1 && break; sleep 0.5; done
 cd $ROOT/contracts
-PULSE=$(EXECUTOR_ADDRESS=$EXEC_ADDR forge script script/Deploy.s.sol:Deploy --rpc-url $RPC --private-key $DEP --broadcast $EXTRA 2>&1 | grep "deployed at" | awk '{print $NF}')
+PULSE=$(OWNER_ADDRESS=$(cast wallet address --private-key $DEP) EXECUTOR_ADDRESS=$EXEC_ADDR forge script script/Deploy.s.sol:Deploy --rpc-url $RPC --private-key $DEP --broadcast $EXTRA 2>&1 | grep "deployed at" | awk '{print $NF}')
 USDC=$(forge create test/PulseAutomation.t.sol:MockUSDC --rpc-url $RPC --private-key $DEP --broadcast $EXTRA 2>&1 | grep "Deployed to" | awk '{print $NF}')
 echo "pulse=$PULSE usdc=$USDC"
 cast send --rpc-url $RPC --private-key $DEP $USDC "mint(address,uint256)" $USER 250000000 >/dev/null

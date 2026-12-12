@@ -16,3 +16,8 @@ remappings = [
 
 [rpc_endpoints]
 arbitrum_sepolia = "${ARBITRUM_SEPOLIA_RPC_URL}"
+
+[invariant]
+runs = 256
+depth = 100
+fail_on_revert = false

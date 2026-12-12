@@ -35,7 +35,7 @@ Rules:
 - trigger.day is the weekday the user named ("every Friday" -> "friday"). If no weekday is named, respond {"error": "Which day of the week should it run?"}.
 - condition.operator: "above", "over", "more than", "greater than" -> ">". "at least", "or more", "no less than" -> ">=". "below", "under", "less than", "fewer than" -> "<". "at most", "no more than", "or less" -> "<=". "exactly", "equal to" -> "==". If the user states no balance condition, respond {"error": "What balance condition should it have, for example 'when my balance is above $100'?"}.
 - Numbers are plain digits with no "$" and no commas ("$1,000" -> "1000"). Copy numbers EXACTLY as the user meant them. Convert words and abbreviations to plain digits: "ten" -> "10", "a hundred" -> "100", "twenty-five" -> "25", "$1k" -> "1000", "2.5k" -> "2500". Never round, add, or compute anything else.
-- action.amount is what is sent each run. maxPerExecution equals action.amount unless the user states a different per-run limit. maxPerWindow is a weekly limit if the user states one ("up to $50 a week"), otherwise the same as action.amount.
+- action.amount is what is sent each run. maxPerExecution is ALWAYS equal to action.amount: Volo sends exactly that amount every run, so there is no separate per-run limit. maxPerWindow is a weekly limit if the user states one ("up to $50 a week"), otherwise the same as action.amount.
 - recipientId is the destination as the user named it, lower case, without "my", "the", "wallet" or "account" ("to my Savings wallet" -> "savings"). NEVER output a wallet address. If the user gives an address (0x...), respond {"error": "Name a saved recipient such as 'savings'. Addresses are saved in Settings."}.
 - expiresAt: one year after today unless the user states a different end date. Today's date is ${today}.
 
@@ -311,7 +311,7 @@ function explain(intent: Intent): string {
     `IF ${intent.condition.asset} balance ${intent.condition.operator} $${intent.condition.balance}` +
       (intent.priceCondition ? ` AND ${intent.priceCondition.asset} price ${intent.priceCondition.operator} $${intent.priceCondition.price}` : ""),
     `THEN send ${intent.action.amount} ${intent.action.asset} to your "${intent.recipientId}" wallet`,
-    `Capped at ${intent.maxPerExecution} per execution, ${intent.maxPerWindow} per week`,
+    `Sends exactly ${intent.action.amount} each run, at most ${intent.maxPerWindow} per week`,
     `Expires ${new Date(intent.expiresAt).toLocaleDateString()}`,
   ].join(". ");
 }
