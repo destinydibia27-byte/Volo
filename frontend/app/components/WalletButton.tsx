@@ -75,10 +75,14 @@ export function WalletButton({ align = "end" }: { align?: "end" | "center" }) {
   // just a duplicate (and with several wallets installed it may point at the wrong one), so hide it.
   // Without an injected provider (typical on a phone browser) the generic "Injected" entry can
   // never work, so drop it and let WalletConnect / the wallet-app links take over.
-  const usable = hasInjected ? connectors : connectors.filter((c) => c.id !== "injected");
-  const named = usable.filter((c) => c.id !== "injected");
-  const wallets = named.length > 0 ? named : usable;
-  const noWalletHere = !hasInjected && wallets.length === 0;
+  const injectedKinds = connectors.filter((c) => c.type !== "walletConnect");   // the generic one plus any wallet the browser announced
+  const announced = injectedKinds.filter((c) => c.id !== "injected");
+  const browserWallets = hasInjected ? (announced.length > 0 ? announced : injectedKinds) : [];
+  // Inside a wallet app's own browser (a phone that already has a wallet) the direct connection is the right one,
+  // so WalletConnect is only offered everywhere else: ordinary phone browsers and desktops.
+  const insideWalletApp = hasInjected && isMobile;
+  const wallets = insideWalletApp ? browserWallets : [...browserWallets, ...connectors.filter((c) => c.type === "walletConnect")];
+  const noWalletHere = wallets.length === 0;
   // Opens this exact page inside the wallet app's own browser, where the wallet IS injected.
   const here = typeof window !== "undefined" ? window.location.host + window.location.pathname + window.location.search : "";
   const inAppLinks = [
