@@ -1,0 +1,26 @@
+name: stellar-build
+on:
+  push:
+    branches: [stellar]
+    paths: ['stellar-volo/**', '.github/workflows/stellar-build.yml']
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: stellar-volo
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable && rustup target add wasm32v1-none
+      - run: |
+          curl -fsSL -o /tmp/s.tgz https://github.com/stellar/stellar-cli/releases/download/v30.1.0/stellar-cli-30.1.0-x86_64-unknown-linux-gnu.tar.gz
+          tar -xzf /tmp/s.tgz -C /tmp
+          sudo mv /tmp/stellar /usr/local/bin/stellar
+          stellar --version
+      - run: cargo test
+      - run: stellar contract build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: volo-wasm
+          path: stellar-volo/target/wasm32v1-none/release/*.wasm
